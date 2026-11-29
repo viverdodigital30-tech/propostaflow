@@ -1,0 +1,209 @@
+-- PropostaHub: Schema multi-empresa com Row Level Security (RLS) otimizado e Storage de logos
+-- Segue as boas práticas do Supabase Postgres (TO authenticated, (select auth.uid()), índices e políticas de upsert).
+
+create extension if not exists pgcrypto;
+
+-- 1. Empresas (workspaces de cada conta)
+create table if not exists public.empresas (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id) on delete cascade default auth.uid(),
+  nome text not null,
+  slug text not null,
+  segmento text not null default 'servicos',
+  slogan text not null default '',
+  documento text not null default '',
+  contato text not null default '',
+  cidade text not null default '',
+  logo_url text not null default '',
+  tema_padrao text not null default 'light-editorial',
+  estilo_fonte text not null default 'moderno',
+  cor_marca text not null default '#1d4ed8',
+  validade_padrao integer not null default 15,
+  pagamento_padrao text not null default '',
+  condicoes_padrao text not null default '',
+  assinatura_padrao text not null default '',
+  exemplo boolean not null default false,
+  criado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now()
+);
+
+-- 2. Clientes (por empresa)
+create table if not exists public.clientes (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id) on delete cascade default auth.uid(),
+  empresa_id uuid not null references public.empresas(id) on delete cascade,
+  nome text not null,
+  empresa text not null default '',
+  email text not null default '',
+  telefone text not null default '',
+  documento text not null default '',
+  observacoes text not null default '',
+  criado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now()
+);
+
+-- 3. Catálogo de serviços e produtos (por empresa)
+create table if not exists public.servicos (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id) on delete cascade default auth.uid(),
+  empresa_id uuid not null references public.empresas(id) on delete cascade,
+  nome text not null,
+  descricao text not null default '',
+  preco numeric(12,2) not null default 0,
+  cobranca text not null default 'unico',
+  unidade text not null default 'un',
+  categoria text not null default '',
+  criado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now()
+);
+
+-- 4. Modelos próprios da empresa
+create table if not exists public.modelos (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id) on delete cascade default auth.uid(),
+  empresa_id uuid not null references public.empresas(id) on delete cascade,
+  nome text not null,
+  descricao text not null default '',
+  titulo text not null default '',
+  apresentacao text not null default '',
+  problema text not null default '',
+  solucao text not null default '',
+  itens jsonb not null default '[]'::jsonb,
+  desconto numeric(5,2) not null default 0,
+  prazo text not null default '',
+  pagamento text not null default '',
+  validade integer not null default 15,
+  condicoes text not null default '',
+  criado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now()
+);
+
+-- 5. Propostas comerciais (por empresa)
+create table if not exists public.propostas (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id) on delete cascade default auth.uid(),
+  empresa_id uuid not null references public.empresas(id) on delete cascade,
+  codigo text not null default '',
+  modelo text not null default 'servicos',
+  tema text not null default 'light-editorial',
+  estilo_fonte text not null default 'moderno',
+  cor_marca text not null default '#1d4ed8',
+  status text not null default 'rascunho',
+  titulo text not null default '',
+  empresa_nome text not null default '',
+  empresa_slogan text not null default '',
+  empresa_documento text not null default '',
+  empresa_cidade text not null default '',
+  empresa_logo text not null default '',
+  empresa_contato text not null default '',
+  assinatura_nome text not null default '',
+  cliente_nome text not null default '',
+  cliente_empresa text not null default '',
+  cliente_telefone text not null default '',
+  apresentacao text not null default '',
+  problema text not null default '',
+  solucao text not null default '',
+  itens jsonb not null default '[]'::jsonb,
+  desconto numeric(5,2) not null default 0,
+  prazo text not null default '',
+  pagamento text not null default '',
+  validade integer not null default 15,
+  emitida_em text not null default '',
+  condicoes text not null default '',
+  exemplo boolean not null default false,
+  criado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now()
+);
+
+-- Índices para consultas rápidas por conta, empresa, chaves estrangeiras e ordenação
+create index if not exists idx_empresas_owner on public.empresas(owner_id, atualizado_em desc);
+create index if not exists idx_clientes_empresa on public.clientes(owner_id, empresa_id, atualizado_em desc);
+create index if not exists idx_clientes_empresa_id on public.clientes(empresa_id);
+create index if not exists idx_servicos_empresa on public.servicos(owner_id, empresa_id, atualizado_em desc);
+create index if not exists idx_servicos_empresa_id on public.servicos(empresa_id);
+create index if not exists idx_modelos_empresa on public.modelos(owner_id, empresa_id, atualizado_em desc);
+create index if not exists idx_modelos_empresa_id on public.modelos(empresa_id);
+create index if not exists idx_propostas_empresa on public.propostas(owner_id, empresa_id, atualizado_em desc);
+create index if not exists idx_propostas_empresa_id on public.propostas(empresa_id);
+
+-- Permissões explícitas na Data API apenas para usuários autenticados
+grant select, insert, update, delete on public.empresas to authenticated;
+grant select, insert, update, delete on public.clientes to authenticated;
+grant select, insert, update, delete on public.servicos to authenticated;
+grant select, insert, update, delete on public.modelos to authenticated;
+grant select, insert, update, delete on public.propostas to authenticated;
+
+-- Row Level Security (isolamento rigoroso por conta autenticada com (select auth.uid()))
+alter table public.empresas enable row level security;
+alter table public.clientes enable row level security;
+alter table public.servicos enable row level security;
+alter table public.modelos enable row level security;
+alter table public.propostas enable row level security;
+
+drop policy if exists "empresas_owner_all" on public.empresas;
+create policy "empresas_owner_all" on public.empresas
+  for all to authenticated
+  using ((select auth.uid()) = owner_id)
+  with check ((select auth.uid()) = owner_id);
+
+drop policy if exists "clientes_owner_all" on public.clientes;
+create policy "clientes_owner_all" on public.clientes
+  for all to authenticated
+  using ((select auth.uid()) = owner_id)
+  with check ((select auth.uid()) = owner_id);
+
+drop policy if exists "servicos_owner_all" on public.servicos;
+create policy "servicos_owner_all" on public.servicos
+  for all to authenticated
+  using ((select auth.uid()) = owner_id)
+  with check ((select auth.uid()) = owner_id);
+
+drop policy if exists "modelos_owner_all" on public.modelos;
+create policy "modelos_owner_all" on public.modelos
+  for all to authenticated
+  using ((select auth.uid()) = owner_id)
+  with check ((select auth.uid()) = owner_id);
+
+drop policy if exists "propostas_owner_all" on public.propostas;
+create policy "propostas_owner_all" on public.propostas
+  for all to authenticated
+  using ((select auth.uid()) = owner_id)
+  with check ((select auth.uid()) = owner_id);
+
+-- Bucket público de Storage para logotipos das empresas (INSERT + SELECT + UPDATE + DELETE para upsert funcionar)
+insert into storage.buckets (id, name, public)
+values ('logos', 'logos', true)
+on conflict (id) do nothing;
+
+drop policy if exists "logos_leitura_publica" on storage.objects;
+create policy "logos_leitura_publica" on storage.objects
+  for select to anon, authenticated
+  using (bucket_id = 'logos');
+
+drop policy if exists "logos_upload_proprio" on storage.objects;
+create policy "logos_upload_proprio" on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'logos'
+    and (select auth.uid())::text = (storage.foldername(name))[1]
+  );
+
+drop policy if exists "logos_edicao_propria" on storage.objects;
+create policy "logos_edicao_propria" on storage.objects
+  for update to authenticated
+  using (
+    bucket_id = 'logos'
+    and (select auth.uid())::text = (storage.foldername(name))[1]
+  )
+  with check (
+    bucket_id = 'logos'
+    and (select auth.uid())::text = (storage.foldername(name))[1]
+  );
+
+drop policy if exists "logos_exclusao_propria" on storage.objects;
+create policy "logos_exclusao_propria" on storage.objects
+  for delete to authenticated
+  using (
+    bucket_id = 'logos'
+    and (select auth.uid())::text = (storage.foldername(name))[1]
+  );
