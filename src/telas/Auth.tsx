@@ -1,6 +1,7 @@
-import { useState } from "react";
-import { ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ArrowRight, Check, Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { avaliarForcaSenha, verificarSenhaVazada } from "../lib/seguranca";
 import { LogoPropostaFlow } from "../components/LogoPropostaFlow";
 
 type Modo = "entrar" | "criar" | "recuperar";
@@ -19,6 +20,8 @@ export function Auth({ modoInicial = "entrar", onVoltarLanding }: Props) {
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState("");
   const [aviso, setAviso] = useState("");
+
+  const forcaSenha = useMemo(() => avaliarForcaSenha(senha), [senha]);
 
   const enviar = async (ev: React.FormEvent) => {
     ev.preventDefault();
@@ -42,28 +45,48 @@ export function Auth({ modoInicial = "entrar", onVoltarLanding }: Props) {
         return;
       }
 
-      if (senha.length < 6) {
-        setErro("A senha precisa ter pelo menos 6 caracteres.");
-        return;
-      }
-
       if (modo === "criar") {
+        if (!forcaSenha.valida) {
+          setErro(forcaSenha.mensagemErro);
+          return;
+        }
+        const vazada = await verificarSenhaVazada(senha);
+        if (vazada) {
+          setErro(
+            "Esta senha já apareceu em vazamentos públicos de dados. Por segurança, escolha uma senha exclusiva.",
+          );
+          return;
+        }
+
+        const senhaDigitada = senha;
+        setSenha("");
+
         const { data, error } = await supabase.auth.signUp({
-          email: email.trim(),
-          password: senha,
+          email: email.trim().toLowerCase(),
+          password: senhaDigitada,
           options: { data: { nome: nome.trim() } },
         });
         if (error) throw error;
         if (!data.session) {
-          setAviso("Conta criada. Verifique sua caixa de entrada para confirmar o e-mail e entrar.");
+          setAviso(
+            "Conta criada com criptografia irreversível. Confirme o e-mail recebido para liberar o acesso.",
+          );
           setModo("entrar");
         }
         return;
       }
 
+      if (senha.length < 6) {
+        setErro("Informe sua senha de acesso.");
+        return;
+      }
+
+      const senhaLogin = senha;
+      setSenha("");
+
       const { error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password: senha,
+        email: email.trim().toLowerCase(),
+        password: senhaLogin,
       });
       if (error) throw error;
     } catch (e: any) {
@@ -104,7 +127,10 @@ export function Auth({ modoInicial = "entrar", onVoltarLanding }: Props) {
           </p>
         </div>
 
-        <p className="text-xs text-[#71717a]">Ambiente multi-empresa conectado ao Supabase</p>
+        <p className="flex items-center gap-1.5 text-xs text-[#94a3b8]">
+          <ShieldCheck size={14} className="text-[#38BDF8]" />
+          Senhas protegidas com hash irreversível Bcrypt + verificação por código no e-mail + isolamento RLS
+        </p>
       </div>
 
       <div className="flex flex-1 items-center justify-center p-6 sm:p-10">
@@ -185,7 +211,9 @@ export function Auth({ modoInicial = "entrar", onVoltarLanding }: Props) {
                     autoComplete={modo === "criar" ? "new-password" : "current-password"}
                     value={senha}
                     onChange={(e) => setSenha(e.target.value)}
-                    placeholder="Mínimo 6 caracteres"
+                    placeholder={
+                      modo === "criar" ? "8+ caracteres, maiúscula, número e símbolo" : "Sua senha"
+                    }
                     className="h-10 w-full rounded-md border border-black/15 bg-white pl-3 pr-10 text-sm text-[#09090b] focus:border-[#09090b] focus:outline-none"
                   />
                   <button
@@ -197,6 +225,48 @@ export function Auth({ modoInicial = "entrar", onVoltarLanding }: Props) {
                     {verSenha ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
+
+                {modo === "criar" && senha.length > 0 && (
+                  <div className="space-y-2 pt-2 text-[11px]">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#63666f]">Força da senha:</span>
+                      <span className="font-semibold text-[#09090b]">{forcaSenha.nivel}</span>
+                    </div>
+                    <div className="grid grid-cols-4 gap-1">
+                      {[1, 2, 3, 4].map((nivel) => (
+                        <div
+                          key={nivel}
+                          className={`h-1 rounded-full ${
+                            forcaSenha.pontuacao >= nivel
+                              ? forcaSenha.pontuacao >= 4
+                                ? "bg-emerald-600"
+                                : forcaSenha.pontuacao >= 3
+                                  ? "bg-blue-600"
+                                  : "bg-amber-500"
+                              : "bg-black/10"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <ul className="grid grid-cols-2 gap-1 text-[#52525b]">
+                      {[
+                        [forcaSenha.requisitos.tamanhoMinimo, "8+ caracteres"],
+                        [forcaSenha.requisitos.maiuscula, "Letra maiúscula"],
+                        [forcaSenha.requisitos.minuscula, "Letra minúscula"],
+                        [forcaSenha.requisitos.numero, "Número (0-9)"],
+                        [forcaSenha.requisitos.simbolo, "Símbolo (@#$!)"],
+                      ].map(([ok, rotulo]) => (
+                        <li
+                          key={String(rotulo)}
+                          className={`flex items-center gap-1 ${ok ? "text-emerald-700" : ""}`}
+                        >
+                          <Check size={11} className={ok ? "opacity-100" : "opacity-30"} />
+                          <span>{rotulo}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </label>
             )}
 

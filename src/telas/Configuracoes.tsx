@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { arquivos } from "../nucleo";
 import { supabase } from "../lib/supabase";
+import { avaliarForcaSenha, verificarSenhaVazada } from "../lib/seguranca";
 import { extrairCoresDaLogo } from "../lib/extrairCores";
 import { gerarSlug, nomeDoSegmento, SEGMENTOS } from "../lib/empresas";
 import { CORES_MARCA, hexValido, TEMAS } from "../lib/temas";
@@ -255,12 +256,20 @@ export function Configuracoes({
 
   const alterarSenha = async (ev: React.FormEvent) => {
     ev.preventDefault();
-    if (novaSenha.length < 6) {
-      setErro("A nova senha deve ter pelo menos 6 caracteres.");
+    const forca = avaliarForcaSenha(novaSenha);
+    if (!forca.valida) {
+      setErro(forca.mensagemErro);
       return;
     }
     if (novaSenha !== confirmaSenha) {
       setErro("A confirmação da senha não confere.");
+      return;
+    }
+    const vazada = await verificarSenhaVazada(novaSenha);
+    if (vazada) {
+      setErro(
+        "Esta senha já apareceu em vazamentos públicos de dados. Escolha uma senha exclusiva.",
+      );
       return;
     }
     if (!modoNuvem || !supabase) {
@@ -271,11 +280,12 @@ export function Configuracoes({
     }
     try {
       setSalvando(true);
-      const { error } = await supabase.auth.updateUser({ password: novaSenha });
-      if (error) throw error;
+      const senhaSegura = novaSenha;
       setNovaSenha("");
       setConfirmaSenha("");
-      notificarSucesso("Senha atualizada com segurança.");
+      const { error } = await supabase.auth.updateUser({ password: senhaSegura });
+      if (error) throw error;
+      notificarSucesso("Senha atualizada com hash irreversível Bcrypt.");
     } catch (e: any) {
       setErro(e?.message || "Não foi possível alterar a senha.");
     } finally {

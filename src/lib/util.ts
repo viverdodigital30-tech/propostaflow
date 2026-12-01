@@ -68,14 +68,14 @@ export const novoId = () => Math.random().toString(36).slice(2, 10);
 
 export const gerarTokenPublico = (): string => {
   if (typeof crypto !== "undefined" && crypto.getRandomValues) {
-    const bytes = new Uint8Array(12);
+    const bytes = new Uint8Array(24);
     crypto.getRandomValues(bytes);
     return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
   }
   return (
     Math.random().toString(36).slice(2, 12) +
     Date.now().toString(36) +
-    Math.random().toString(36).slice(2, 8)
+    Math.random().toString(36).slice(2, 12)
   );
 };
 

@@ -278,3 +278,57 @@ create policy "logos_exclusao_propria" on storage.objects
     bucket_id = 'logos'
     and (select auth.uid())::text = (storage.foldername(name))[1]
   );
+
+
+-- ============================================================================
+-- 9. BLINDAGEM DE SEGURANCA MULTI-TENANT E VERIFICACAO DE E-MAIL (OTP HASH)
+-- ============================================================================
+
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+
+create table if not exists private.contas_verificadas (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  email text not null default '',
+  verificado_em timestamptz not null default now()
+);
+revoke all on table private.contas_verificadas from public, anon, authenticated;
+
+create table if not exists private.codigos_verificacao (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  email text not null,
+  salt text not null,
+  codigo_hash text not null,
+  tentativas integer not null default 0,
+  usado boolean not null default false,
+  expira_em timestamptz not null,
+  criado_em timestamptz not null default now()
+);
+create index if not exists idx_private_codigos_user on private.codigos_verificacao(user_id, criado_em desc);
+revoke all on table private.codigos_verificacao from public, anon, authenticated;
+
+create or replace function public.conta_email_verificada()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from private.contas_verificadas cv
+    where cv.user_id = (select auth.uid())
+  );
+$$;
+revoke all on function public.conta_email_verificada() from public, anon;
+grant execute on function public.conta_email_verificada() to authenticated, service_role;
+
+alter table public.empresas force row level security;
+alter table public.clientes force row level security;
+alter table public.servicos force row level security;
+alter table public.modelos force row level security;
+alter table public.propostas force row level security;
+alter table public.logs_atividade force row level security;
+alter table public.membros_equipe force row level security;
+alter table public.perfis_conta force row level security;

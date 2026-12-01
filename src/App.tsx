@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { db, modoNuvem } from "./nucleo";
 import { supabase } from "./lib/supabase";
+import { checarContaEmailVerificada } from "./lib/seguranca";
 import type {
   Cliente,
   Empresa,
@@ -36,6 +37,7 @@ import { NovaEmpresaModal } from "./components/NovaEmpresaModal";
 import { NovaPropostaModal } from "./components/NovaPropostaModal";
 import { OnboardingModal } from "./components/OnboardingModal";
 import { Auth } from "./telas/Auth";
+import { VerificarEmail } from "./telas/VerificarEmail";
 import { Landing } from "./telas/Landing";
 import { PropostaPublica } from "./telas/PropostaPublica";
 import { Dashboard } from "./telas/Dashboard";
@@ -77,7 +79,7 @@ const PERFIL_PADRAO: PerfilConta = {
 };
 
 function lerTokenRotaPublica(pathname: string): string | null {
-  const match = pathname.match(/^\/p\/([A-Za-z0-9_-]{8,64})\/?$/);
+  const match = pathname.match(/^\/p\/([A-Za-z0-9_-]{8,96})\/?$/);
   return match ? match[1] : null;
 }
 
@@ -149,6 +151,8 @@ function AppPrivado({
 }) {
   const [sessao, setSessao] = useState<Session | null>(null);
   const [verificandoAuth, setVerificandoAuth] = useState(modoNuvem);
+  const [emailVerificado, setEmailVerificado] = useState(!modoNuvem);
+  const [checandoVerificacao, setChecandoVerificacao] = useState(modoNuvem);
 
   const [empresas, setEmpresas] = useState<Empresa[]>([]);
   const [empresaAtivaId, setEmpresaAtivaId] = useState<string | null>(null);
@@ -247,8 +251,34 @@ function AppPrivado({
   const chaveConta = modoNuvem ? sessao?.user?.id ?? null : "local";
 
   useEffect(() => {
+    if (!modoNuvem) {
+      setEmailVerificado(true);
+      setChecandoVerificacao(false);
+      return;
+    }
     if (verificandoAuth) return;
-    if (modoNuvem && !sessao) {
+    if (!sessao?.user?.id) {
+      setEmailVerificado(false);
+      setChecandoVerificacao(false);
+      return;
+    }
+    let ativo = true;
+    setChecandoVerificacao(true);
+    void checarContaEmailVerificada()
+      .then((ok) => {
+        if (ativo) setEmailVerificado(ok);
+      })
+      .finally(() => {
+        if (ativo) setChecandoVerificacao(false);
+      });
+    return () => {
+      ativo = false;
+    };
+  }, [chaveConta, verificandoAuth]);
+
+  useEffect(() => {
+    if (verificandoAuth || checandoVerificacao) return;
+    if (modoNuvem && (!sessao || !emailVerificado)) {
       setCarregando(false);
       return;
     }
@@ -390,7 +420,7 @@ function AppPrivado({
     return () => {
       cancelado = true;
     };
-  }, [chaveConta, verificandoAuth]);
+  }, [chaveConta, verificandoAuth, checandoVerificacao, emailVerificado]);
 
   const previewLocalEmpresa = useCallback((atualizada: Empresa) => {
     setEmpresas((antigas) => antigas.map((e) => (e.id === atualizada.id ? atualizada : e)));
@@ -427,16 +457,46 @@ function AppPrivado({
     }
   };
 
-  if (verificandoAuth) {
+  if (verificandoAuth || checandoVerificacao) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-white text-sm text-[#63666f]">
-        Verificando sessão...
+        Verificando sessão segura...
       </main>
     );
   }
 
   if (modoNuvem && !sessao) {
     return <Auth modoInicial={modoAuthInicial} onVoltarLanding={onVoltarLanding} />;
+  }
+
+  const limparEstadoSessao = () => {
+    salvarEmpresaAtivaId(null);
+    setEmpresas([]);
+    setPropostas([]);
+    setClientes([]);
+    setServicos([]);
+    setModelosProprios([]);
+    setLogs([]);
+    setMembros([]);
+    setPerfil(PERFIL_PADRAO);
+    setAberta(null);
+    setEmailVerificado(false);
+  };
+
+  if (modoNuvem && sessao && !emailVerificado) {
+    return (
+      <VerificarEmail
+        email={sessao.user.email || ""}
+        onVerificado={() => {
+          setCarregando(true);
+          setEmailVerificado(true);
+        }}
+        onSair={() => {
+          limparEstadoSessao();
+          if (supabase) void supabase.auth.signOut();
+        }}
+      />
+    );
   }
 
   const empresaAtiva = empresas.find((e) => e.id === empresaAtivaId) ?? empresas[0] ?? null;
@@ -448,9 +508,9 @@ function AppPrivado({
   };
 
   const sairDaConta = async () => {
+    limparEstadoSessao();
     if (!supabase) return;
     await supabase.auth.signOut();
-    setAberta(null);
   };
 
   const criarEmpresa = async (dados: NovaEmpresa) => {
