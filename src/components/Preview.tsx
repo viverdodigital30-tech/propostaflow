@@ -1,5 +1,6 @@
 import type { Proposta } from "../lib/tipos";
 import { varsDoTema } from "../lib/temas";
+import { LogoPropostaFlow } from "./LogoPropostaFlow";
 import {
   brl,
   datasProposta,
@@ -338,8 +339,13 @@ export function Preview({ p }: { p: Proposta }) {
                 {rodapeEmpresa && <p>{rodapeEmpresa}</p>}
                 {p.rodapeTexto?.trim() && <p>{p.rodapeTexto.trim()}</p>}
                 {!p.ocultarSelo && (
-                  <p className="pt-1 text-[10px] opacity-70 print:hidden">
-                    Gerado com PropostaFlow
+                  <p className="inline-flex items-center justify-center gap-1.5 pt-1.5 text-[10px] opacity-75 print:hidden">
+                    <LogoPropostaFlow
+                      variante="icone"
+                      fundo={p.tema.startsWith("dark-") ? "escuro" : "claro"}
+                      className="h-3.5 w-3.5"
+                    />
+                    <span>Gerado com PropostaFlow</span>
                   </p>
                 )}
               </footer>

@@ -5,7 +5,6 @@ import {
   CreditCard,
   FileStack,
   FileText,
-  HelpCircle,
   Link2,
   Palette,
   Rocket,
@@ -14,6 +13,7 @@ import {
   Users,
 } from "lucide-react";
 import type { AbaWorkspace } from "../components/LayoutWorkspace";
+import { LogoPropostaFlow } from "../components/LogoPropostaFlow";
 
 type Props = {
   onIrParaAba: (aba: AbaWorkspace) => void;
@@ -218,7 +218,7 @@ export function CentralAjuda({ onIrParaAba }: Props) {
     <div className="mx-auto max-w-6xl px-4 py-7 sm:px-8 sm:py-9">
       <header className="rounded-2xl border border-[var(--border-soft)] bg-[var(--paper)] p-6 sm:p-8">
         <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--accent-text)]">
-          <HelpCircle size={14} />
+          <LogoPropostaFlow variante="icone" fundo="claro" className="h-4 w-4" />
           <span>Central de Ajuda PropostaFlow</span>
         </div>
         <h1 className="mt-2 text-xl font-semibold tracking-tight text-[var(--ink)] sm:text-2xl">

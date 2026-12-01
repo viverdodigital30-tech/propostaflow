@@ -5,7 +5,6 @@ import {
   Bell,
   Building2,
   CheckCircle2,
-  Cloud,
   Columns3,
   Crown,
   Eye,
@@ -27,6 +26,7 @@ import {
 import { format } from "date-fns";
 import type { Cliente, Empresa, Proposta, ServicoCatalogo } from "../lib/tipos";
 import { varsDoTema } from "../lib/temas";
+import { LogoPropostaFlow } from "./LogoPropostaFlow";
 import { SeletorEmpresa } from "./SeletorEmpresa";
 
 export type AbaWorkspace =
@@ -273,42 +273,51 @@ export function LayoutWorkspace({
 
           {modoNuvem && usuarioEmail ? (
             <div className="flex items-center justify-between gap-2">
-              {!recolhida && (
+              {recolhida ? (
+                <LogoPropostaFlow
+                  variante="icone"
+                  fundo={ativa.temaPadrao.startsWith("dark-") ? "escuro" : "claro"}
+                  className="mx-auto h-5 w-5"
+                />
+              ) : (
                 <div className="min-w-0">
-                  <p className="flex items-center gap-1.5 text-xs font-medium text-[var(--ink)]">
-                    <Cloud size={12} style={{ color: "var(--accent-text)" }} /> PropostaFlow
-                  </p>
-                  <p className="mt-0.5 truncate text-xs text-[var(--ink-dim)]">{usuarioEmail}</p>
+                  <LogoPropostaFlow
+                    variante="horizontal"
+                    fundo={ativa.temaPadrao.startsWith("dark-") ? "escuro" : "claro"}
+                    className="h-5 w-auto"
+                  />
+                  <p className="mt-1 truncate text-xs text-[var(--ink-dim)]">{usuarioEmail}</p>
                 </div>
               )}
-              {onSair && (
+              {onSair && !recolhida && (
                 <button
                   type="button"
                   onClick={onSair}
                   title="Sair da conta"
                   aria-label="Sair da conta"
-                  className="mx-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[var(--ink-dim)] transition-colors duration-150 hover:bg-[var(--paper-2)] hover:text-[var(--ink)] lg:mx-0"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[var(--ink-dim)] transition-colors duration-150 hover:bg-[var(--paper-2)] hover:text-[var(--ink)]"
                 >
                   <LogOut size={15} />
                 </button>
               )}
             </div>
+          ) : recolhida ? (
+            <LogoPropostaFlow
+              variante="icone"
+              fundo={ativa.temaPadrao.startsWith("dark-") ? "escuro" : "claro"}
+              className="mx-auto h-5 w-5"
+            />
           ) : (
-            !recolhida && (
-              <div>
-                <div className="flex items-center gap-2">
-                  <span
-                    className="h-2 w-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: "var(--accent)" }}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate text-xs font-medium text-[var(--ink)]">PropostaFlow</span>
-                </div>
-                <p className="mt-0.5 truncate text-xs text-[var(--ink-dim)]">
-                  Modo local · /{ativa.slug}
-                </p>
-              </div>
-            )
+            <div>
+              <LogoPropostaFlow
+                variante="horizontal"
+                fundo={ativa.temaPadrao.startsWith("dark-") ? "escuro" : "claro"}
+                className="h-5 w-auto"
+              />
+              <p className="mt-1 truncate text-xs text-[var(--ink-dim)]">
+                Modo local · /{ativa.slug}
+              </p>
+            </div>
           )}
         </div>
       </aside>

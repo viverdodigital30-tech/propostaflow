@@ -23,6 +23,7 @@ import {
   KanbanPipelineMockup,
   RastreamentoMockup,
 } from "../components/landing/MockupsLanding";
+import { LogoPropostaFlow } from "../components/LogoPropostaFlow";
 
 type Props = {
   logado: boolean;
@@ -231,13 +232,8 @@ export function Landing({ logado, onIrParaApp }: Props) {
         }`}
       >
         <div className="mx-auto flex h-[68px] max-w-[1320px] items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
-          <a href="#inicio" className="flex items-center gap-2.5 text-slate-950">
-            <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-              <rect width="28" height="28" rx="7" fill="#09090b" />
-              <path d="M8 8.5h8.5a3.75 3.75 0 0 1 0 7.5H11v4.5H8V8.5Z" fill="#ffffff" />
-              <rect x="14.5" y="17" width="6.5" height="3.5" rx="1.2" fill="#2563eb" />
-            </svg>
-            <span className="text-lg font-extrabold tracking-tight">PropostaFlow</span>
+          <a href="#inicio" className="flex items-center text-slate-950" aria-label="PropostaFlow">
+            <LogoPropostaFlow variante="horizontal" fundo="claro" className="h-8 w-auto sm:h-9" />
           </a>
 
           <nav
@@ -861,7 +857,11 @@ export function Landing({ logado, onIrParaApp }: Props) {
             </button>
           </div>
 
-          <div className="mt-16 flex flex-wrap items-center justify-center gap-6 border-t border-slate-200/80 pt-8 text-sm text-slate-600">
+          <div className="mt-14 flex justify-center border-t border-slate-200/80 pt-10">
+            <LogoPropostaFlow variante="empilhado" fundo="claro" className="h-20 w-auto" />
+          </div>
+
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-6 text-sm text-slate-600">
             <a href="#rastreamento" className="hover:text-slate-950">
               Rastreamento
             </a>

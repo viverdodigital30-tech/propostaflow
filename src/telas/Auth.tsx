@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { LogoPropostaFlow } from "../components/LogoPropostaFlow";
 
 type Modo = "entrar" | "criar" | "recuperar";
 
@@ -81,17 +82,15 @@ export function Auth({ modoInicial = "entrar", onVoltarLanding }: Props) {
 
   return (
     <div className="flex min-h-screen bg-[#fafafa] text-[#09090b]">
-      <div className="hidden w-[44%] flex-col justify-between border-r border-black/10 bg-[#09090b] p-12 text-[#f4f4f5] lg:flex">
+      <div className="hidden w-[44%] flex-col justify-between border-r border-black/10 bg-[#0A1124] p-12 text-[#f4f4f5] lg:flex">
         <div className="flex items-center justify-between gap-2.5">
           <button
             type="button"
             onClick={onVoltarLanding}
-            className="flex items-center gap-2.5 text-left"
+            className="flex items-center text-left"
+            aria-label="Voltar para a página inicial"
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[#1d4ed8] text-xs font-bold text-white">
-              PF
-            </span>
-            <span className="text-sm font-semibold tracking-tight">PropostaFlow</span>
+            <LogoPropostaFlow variante="horizontal" fundo="escuro" className="h-9 w-auto" />
           </button>
         </div>
 
@@ -110,11 +109,15 @@ export function Auth({ modoInicial = "entrar", onVoltarLanding }: Props) {
 
       <div className="flex flex-1 items-center justify-center p-6 sm:p-10">
         <div className="w-full max-w-sm space-y-6">
-          <div className="flex items-center gap-2 lg:hidden">
-            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[#1d4ed8] text-xs font-bold text-white">
-              PF
-            </span>
-            <span className="text-sm font-semibold tracking-tight">PropostaFlow</span>
+          <div className="flex items-center lg:hidden">
+            <button
+              type="button"
+              onClick={onVoltarLanding}
+              className="flex items-center text-left"
+              aria-label="PropostaFlow"
+            >
+              <LogoPropostaFlow variante="horizontal" fundo="claro" className="h-8 w-auto" />
+            </button>
           </div>
 
           <div>

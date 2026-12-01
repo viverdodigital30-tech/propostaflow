@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Símbolo e Ícone de App PropostaFlow">
+  <defs>
+    <mask id="pf-icon-doc-mask">
+      <rect x="0" y="0" width="512" height="512" fill="white"/>
+      <path d="M 102 396 C 148 288, 224 226, 308 214 L 308 258 C 228 262, 166 312, 126 396 Z" fill="black"/>
+    </mask>
+  </defs>
+  <g id="simbolo-icone">
+    <g mask="url(#pf-icon-doc-mask)">
+      <path d="M 180 128 L 298 128 L 298 384 L 108 384 L 108 200 Z" fill="#FFFFFF"/>
+      <path d="M 174 282 C 210 236, 252 212, 298 204 L 298 232 C 254 238, 214 256, 174 282 Z" fill="#38BDF8"/>
+    </g>
+    <polygon points="180,128 108,200 180,224" fill="#38BDF8"/>
+    <polygon points="180,128 164,198 108,200 180,224" fill="#0284C7"/>
+    <path d="M 114 384 C 154 294, 224 234, 322 228 L 322 186 L 404 256 L 322 326 L 322 284 C 244 286, 186 322, 146 384 Z" fill="#FFFFFF"/>
+    <path d="M 178 338 C 218 310, 256 294, 298 292 L 298 312 C 258 314, 218 324, 178 338 Z" fill="#38BDF8"/>
+  </g>
+</svg>
