@@ -123,7 +123,7 @@ export function Marca({
 
   return (
     <div className="flex flex-col">
-      <div className="sticky top-14 z-10 flex h-14 items-center justify-between gap-4 border-b border-[var(--border-soft)] bg-[var(--app-bg)] px-4 sm:px-6 lg:top-0 lg:px-8">
+      <div className="sticky top-14 z-10 flex h-14 items-center justify-between gap-4 border-b border-[var(--border-soft)] bg-[var(--app-bg)] px-4 sm:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-3">
           <h1 className="truncate text-base font-semibold tracking-tight text-[var(--ink)]">
             Identidade visual

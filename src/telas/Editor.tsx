@@ -3,12 +3,15 @@ import {
   ArrowLeft,
   BookmarkPlus,
   Check,
+  Clock,
   Eye,
   FileDown,
   Link2,
   Loader2,
   MessageCircle,
   Pencil,
+  ShieldAlert,
+  ShieldCheck,
   X,
 } from "lucide-react";
 import { db } from "../nucleo";
@@ -263,6 +266,57 @@ export function Editor({
 
           <button
             type="button"
+            onClick={() => {
+              const atualAp = p.aprovacaoInterna ?? "dispensada";
+              if (atualAp === "pendente") {
+                set({ aprovacaoInterna: "dispensada" });
+              } else {
+                set({
+                  aprovacaoInterna: "pendente",
+                  aprovacaoNota:
+                    p.aprovacaoNota ||
+                    (p.desconto >= 15
+                      ? `Solicitação de validação para desconto de ${p.desconto}%.`
+                      : "Solicitação de revisão interna antes do envio."),
+                });
+              }
+            }}
+            title="Fluxo de aprovação interna antes do envio"
+            className={`hidden h-9 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors lg:inline-flex ${
+              p.aprovacaoInterna === "pendente"
+                ? "border-amber-500/40 bg-amber-500/10 text-amber-600"
+                : p.aprovacaoInterna === "aprovada"
+                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600"
+                  : p.aprovacaoInterna === "rejeitada"
+                    ? "border-rose-500/40 bg-rose-500/10 text-rose-600"
+                    : "border-[var(--border-soft)] bg-[var(--paper)] text-[var(--ink-dim)] hover:border-[var(--border-strong)] hover:text-[var(--ink)]"
+            }`}
+          >
+            {p.aprovacaoInterna === "pendente" ? (
+              <>
+                <Clock size={14} />
+                <span>Em aprovação</span>
+              </>
+            ) : p.aprovacaoInterna === "aprovada" ? (
+              <>
+                <ShieldCheck size={14} />
+                <span>Aprovada</span>
+              </>
+            ) : p.aprovacaoInterna === "rejeitada" ? (
+              <>
+                <ShieldAlert size={14} />
+                <span>Ver ajuste</span>
+              </>
+            ) : (
+              <>
+                <ShieldCheck size={14} />
+                <span>Pedir aprovação</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
             onClick={() => setModalCompartilhar(true)}
             title="Link público e aceite digital"
             className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[var(--border-soft)] bg-[var(--paper)] px-2.5 text-xs font-medium text-[var(--ink)] transition-colors duration-150 hover:border-[var(--accent)]"
@@ -313,6 +367,21 @@ export function Editor({
           style={{ color: "var(--accent-text)" }}
         >
           {avisoModelo}
+        </div>
+      )}
+
+      {p.aprovacaoInterna === "rejeitada" && p.aprovacaoNota && (
+        <div className="flex items-center justify-between gap-3 border-b border-rose-500/25 bg-rose-500/10 px-5 py-2 text-xs text-rose-600 print:hidden">
+          <span>
+            <strong>Ajuste solicitado na aprovação interna:</strong> {p.aprovacaoNota}
+          </span>
+          <button
+            type="button"
+            onClick={() => set({ aprovacaoInterna: "pendente" })}
+            className="shrink-0 rounded bg-rose-600 px-2.5 py-1 font-semibold text-white hover:opacity-90"
+          >
+            Reenviar p/ revisão
+          </button>
         </div>
       )}
 

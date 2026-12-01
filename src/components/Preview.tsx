@@ -330,12 +330,18 @@ export function Preview({ p }: { p: Proposta }) {
               </section>
             )}
 
-            {rodapeEmpresa && (
+            {(rodapeEmpresa || p.rodapeTexto?.trim() || !p.ocultarSelo) && (
               <footer
-                className="border-t pt-4 text-center text-[11px]"
+                className="space-y-1 border-t pt-4 text-center text-[11px]"
                 style={{ borderColor: "var(--border-soft)", color: "var(--ink-dim)" }}
               >
-                {rodapeEmpresa}
+                {rodapeEmpresa && <p>{rodapeEmpresa}</p>}
+                {p.rodapeTexto?.trim() && <p>{p.rodapeTexto.trim()}</p>}
+                {!p.ocultarSelo && (
+                  <p className="pt-1 text-[10px] opacity-70 print:hidden">
+                    Gerado com PropostaFlow
+                  </p>
+                )}
               </footer>
             )}
           </div>

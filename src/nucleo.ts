@@ -5,7 +5,16 @@ const ORIGEM_DO_BUILDER: string | null =
 const PREFIXO =
   "nucleo:v2:origem:https%3A%2F%2Fapp.nucleodeia.com%2Festudio%2Fnovo%3Faula%3Df008bdbb-db68-435d-bcad-13d55f9cccfa:";
 
-const TABELAS_REMOTAS = new Set(["empresas", "clientes", "servicos", "modelos", "propostas"]);
+const TABELAS_REMOTAS = new Set([
+  "empresas",
+  "clientes",
+  "servicos",
+  "modelos",
+  "propostas",
+  "logs_atividade",
+  "membros_equipe",
+  "perfis_conta",
+]);
 
 const agora = () => new Date().toISOString();
 const novoId = () =>
@@ -134,6 +143,30 @@ export const db = {
         lista.unshift(item);
         gravarLocal(nome, lista);
         return item as T;
+      },
+      criarLote: async (itens: Omit<T, "id" | "criado_em" | "atualizado_em">[]): Promise<T[]> => {
+        conferir(nome);
+        if (itens.length === 0) return [];
+        const ts = agora();
+        if (usarRemoto(nome) && supabase) {
+          const payloads = itens.map((dados) => ({
+            ...objetoParaLinha(dados as Record<string, any>),
+            criado_em: ts,
+            atualizado_em: ts,
+          }));
+          const { data, error } = await supabase.from(nome).insert(payloads).select("*");
+          if (error) throw new Error(error.message);
+          return (data ?? []).map(linhaParaObjeto) as T[];
+        }
+        const lista = lerLocal(nome);
+        const criados = itens.map((dados) => ({
+          ...(dados || {}),
+          id: novoId(),
+          criado_em: ts,
+          atualizado_em: ts,
+        })) as T[];
+        gravarLocal(nome, [...criados, ...lista]);
+        return criados;
       },
       atualizar: async (
         id: string,

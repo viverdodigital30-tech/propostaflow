@@ -20,7 +20,9 @@ export const SEGMENTOS: { id: SegmentoId; nome: string; descricao: string }[] = 
 export const STATUS_PROPOSTA: { id: StatusProposta; nome: string; cor: string }[] = [
   { id: "rascunho", nome: "Rascunho", cor: "#71717a" },
   { id: "enviada", nome: "Enviada", cor: "#2563eb" },
-  { id: "aceita", nome: "Aceita", cor: "#15803d" },
+  { id: "visualizada", nome: "Visualizada", cor: "#0ea5e9" },
+  { id: "negociando", nome: "Em negociação", cor: "#d97706" },
+  { id: "aceita", nome: "Aprovada", cor: "#15803d" },
   { id: "recusada", nome: "Recusada", cor: "#dc2626" },
 ];
 
@@ -259,5 +261,7 @@ export function camposDaEmpresaParaProposta(empresa: Empresa) {
     empresaLogo: empresa.logoUrl,
     empresaContato: empresa.contato,
     assinaturaNome: empresa.assinaturaPadrao || empresa.nome,
+    ocultarSelo: empresa.ocultarSelo ?? false,
+    rodapeTexto: empresa.rodapeTexto ?? "",
   };
 }

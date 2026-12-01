@@ -3,6 +3,11 @@ import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [react()],
+  server: {
+    watch: {
+      ignored: ["**/telas do sistema/**", "**/PROPOSTA FLOW LOGOS/**", "**/Logos/**"],
+    },
+  },
   build: {
     rollupOptions: {
       output: {

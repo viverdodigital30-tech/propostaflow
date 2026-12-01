@@ -5,13 +5,18 @@ import { supabase } from "./lib/supabase";
 import type {
   Cliente,
   Empresa,
+  LogAtividade,
+  MembroEquipe,
   ModeloEmpresa,
   NovaEmpresa,
   NovoCliente,
+  NovoMembroEquipe,
   NovoModeloEmpresa,
   NovoServico,
+  PerfilConta,
   Proposta,
   ServicoCatalogo,
+  StatusAprovacaoInterna,
   StatusProposta,
 } from "./lib/tipos";
 import {
@@ -26,14 +31,24 @@ import {
 import { novaProposta, novaPropostaDeModeloProprio } from "./lib/modelos";
 import { novoId } from "./lib/util";
 import { LayoutWorkspace, type AbaWorkspace } from "./components/LayoutWorkspace";
+import { BotaoSuporteFlutuante } from "./components/BotaoSuporteFlutuante";
 import { NovaEmpresaModal } from "./components/NovaEmpresaModal";
 import { NovaPropostaModal } from "./components/NovaPropostaModal";
+import { OnboardingModal } from "./components/OnboardingModal";
 import { Auth } from "./telas/Auth";
 import { Landing } from "./telas/Landing";
 import { PropostaPublica } from "./telas/PropostaPublica";
+import { Dashboard } from "./telas/Dashboard";
 import { Home } from "./telas/Home";
+import { Modelos } from "./telas/Modelos";
+import { Pipeline } from "./telas/Pipeline";
 import { Clientes } from "./telas/Clientes";
 import { Catalogo } from "./telas/Catalogo";
+import { Aprovacoes } from "./telas/Aprovacoes";
+import { Insights } from "./telas/Insights";
+import { LogsAcesso } from "./telas/LogsAcesso";
+import { Configuracoes } from "./telas/Configuracoes";
+import { CentralAjuda } from "./telas/CentralAjuda";
 import { Editor } from "./telas/Editor";
 import { Marca } from "./telas/Marca";
 import { Empresas } from "./telas/Empresas";
@@ -43,6 +58,23 @@ const colPropostas = db.colecao<Proposta>("propostas");
 const colClientes = db.colecao<Cliente>("clientes");
 const colServicos = db.colecao<ServicoCatalogo>("servicos");
 const colModelos = db.colecao<ModeloEmpresa>("modelos");
+const colLogs = db.colecao<LogAtividade>("logs_atividade");
+const colMembros = db.colecao<MembroEquipe>("membros_equipe");
+const colPerfis = db.colecao<PerfilConta>("perfis_conta");
+
+const PERFIL_PADRAO: PerfilConta = {
+  id: "padrao",
+  criado_em: "",
+  nomeExibicao: "",
+  telefone: "",
+  dataNascimento: "",
+  avatarUrl: "",
+  ocultarBotaoFlutuante: false,
+  receberNovidadesEmail: true,
+  resumoSemanalEmail: true,
+  preferenciasNotificacao: {},
+  codigoResgatado: "",
+};
 
 function lerTokenRotaPublica(pathname: string): string | null {
   const match = pathname.match(/^\/p\/([A-Za-z0-9_-]{8,64})\/?$/);
@@ -124,10 +156,15 @@ function AppPrivado({
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [servicos, setServicos] = useState<ServicoCatalogo[]>([]);
   const [modelosProprios, setModelosProprios] = useState<ModeloEmpresa[]>([]);
+  const [logs, setLogs] = useState<LogAtividade[]>([]);
+  const [membros, setMembros] = useState<MembroEquipe[]>([]);
+  const [perfil, setPerfil] = useState<PerfilConta>(PERFIL_PADRAO);
 
-  const [aba, setAba] = useState<AbaWorkspace>("propostas");
+  const [aba, setAba] = useState<AbaWorkspace>("dashboard");
   const [aberta, setAberta] = useState<string | null>(null);
   const [modalEmpresa, setModalEmpresa] = useState(false);
+  const [modalNovaProposta, setModalNovaProposta] = useState(false);
+  const [onboardingAberto, setOnboardingAberto] = useState(false);
   const [clienteParaProposta, setClienteParaProposta] = useState<Cliente | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
@@ -153,21 +190,59 @@ function AppPrivado({
   }, []);
 
   const carregarTudo = useCallback(async () => {
-    const [listaEmpresas, listaPropostas, listaClientes, listaServicos, listaModelos] =
-      await Promise.all([
-        colEmpresas.listar(),
-        colPropostas.listar(),
-        colClientes.listar(),
-        colServicos.listar(),
-        colModelos.listar(),
-      ]);
+    const [
+      listaEmpresas,
+      listaPropostas,
+      listaClientes,
+      listaServicos,
+      listaModelos,
+      listaLogs,
+      listaMembros,
+      listaPerfis,
+    ] = await Promise.all([
+      colEmpresas.listar(),
+      colPropostas.listar(),
+      colClientes.listar(),
+      colServicos.listar(),
+      colModelos.listar(),
+      colLogs.listar().catch(() => [] as LogAtividade[]),
+      colMembros.listar().catch(() => [] as MembroEquipe[]),
+      colPerfis.listar().catch(() => [] as PerfilConta[]),
+    ]);
     setEmpresas(listaEmpresas);
     setPropostas(listaPropostas);
     setClientes(listaClientes);
     setServicos(listaServicos);
     setModelosProprios(listaModelos);
-    return { listaEmpresas, listaPropostas, listaClientes, listaServicos, listaModelos };
+    setLogs(listaLogs);
+    setMembros(listaMembros);
+    if (listaPerfis[0]) setPerfil(listaPerfis[0]);
+    return { listaEmpresas, listaPropostas, listaClientes, listaServicos, listaModelos, listaLogs };
   }, []);
+
+  const registrarLog = useCallback(
+    async (
+      empresaId: string,
+      acao: LogAtividade["acao"],
+      entidade: LogAtividade["entidade"],
+      itemNome: string,
+      detalhes = "",
+    ) => {
+      try {
+        const criado = await colLogs.criar({
+          empresaId,
+          acao,
+          entidade,
+          itemNome,
+          detalhes,
+        });
+        setLogs((antigos) => [criado, ...antigos]);
+      } catch {
+        // Não bloqueia a operação principal caso o log falhe
+      }
+    },
+    [],
+  );
 
   const chaveConta = modoNuvem ? sessao?.user?.id ?? null : "local";
 
@@ -182,16 +257,29 @@ function AppPrivado({
     setCarregando(true);
     (async () => {
       try {
-        let [listaEmpresas, listaPropostas, listaClientes, listaServicos, listaModelos] =
-          await Promise.all([
-            colEmpresas.listar(),
-            colPropostas.listar(),
-            colClientes.listar(),
-            colServicos.listar(),
-            colModelos.listar(),
-          ]);
+        let [
+          listaEmpresas,
+          listaPropostas,
+          listaClientes,
+          listaServicos,
+          listaModelos,
+          listaLogs,
+          listaMembros,
+          listaPerfis,
+        ] = await Promise.all([
+          colEmpresas.listar(),
+          colPropostas.listar(),
+          colClientes.listar(),
+          colServicos.listar(),
+          colModelos.listar(),
+          colLogs.listar().catch(() => [] as LogAtividade[]),
+          colMembros.listar().catch(() => [] as MembroEquipe[]),
+          colPerfis.listar().catch(() => [] as PerfilConta[]),
+        ]);
 
-        if (listaEmpresas.length === 0) {
+        const contaNovaSemEmpresa = listaEmpresas.length === 0;
+
+        if (contaNovaSemEmpresa) {
           const modelosIniciais = empresasExemplo();
           const criadas: Empresa[] = [];
           for (let i = modelosIniciais.length - 1; i >= 0; i--) {
@@ -282,8 +370,14 @@ function AppPrivado({
         setClientes(listaClientes);
         setServicos(listaServicos);
         setModelosProprios(listaModelos);
+        setLogs(listaLogs);
+        setMembros(listaMembros);
+        if (listaPerfis[0]) setPerfil(listaPerfis[0]);
         setEmpresaAtivaId(inicialId);
         salvarEmpresaAtivaId(inicialId);
+        if (contaNovaSemEmpresa && modoNuvem) {
+          setOnboardingAberto(true);
+        }
       } catch {
         if (!cancelado) {
           setErro("Não foi possível carregar os dados do sistema. Recarregue a página.");
@@ -306,6 +400,23 @@ function AppPrivado({
     const atualizada = await colEmpresas.atualizar(id, dados);
     setEmpresas((antigas) => antigas.map((e) => (e.id === id ? atualizada : e)));
   }, []);
+
+  const salvarPerfil = useCallback(
+    async (dados: Partial<PerfilConta>) => {
+      if (perfil.id && perfil.id !== "padrao") {
+        const atualizado = await colPerfis.atualizar(perfil.id, dados);
+        setPerfil(atualizado);
+      } else {
+        const { id: _id, criado_em: _c, atualizado_em: _a, ...base } = {
+          ...perfil,
+          ...dados,
+        };
+        const criado = await colPerfis.criar(base);
+        setPerfil(criado);
+      }
+    },
+    [perfil],
+  );
 
   const agir = async (fn: () => Promise<void>) => {
     try {
@@ -344,11 +455,15 @@ function AppPrivado({
 
   const criarEmpresa = async (dados: NovaEmpresa) => {
     const criada = await colEmpresas.criar(dados);
+    for (const s of servicosExemploPara(criada)) {
+      await colServicos.criar(s);
+    }
+    void registrarLog(criada.id, "criou", "empresa", criada.nome, "Nova área de trabalho criada.");
     await carregarTudo();
     setEmpresaAtivaId(criada.id);
     salvarEmpresaAtivaId(criada.id);
     setAberta(null);
-    setAba("propostas");
+    setAba("dashboard");
   };
 
   const aplicarIdentidadeNasPropostas = async (empresa: Empresa): Promise<number> => {
@@ -388,6 +503,13 @@ function AppPrivado({
           cliente: cliente ?? undefined,
         }),
       );
+      void registrarLog(
+        empresaAtiva.id,
+        "criou",
+        "proposta",
+        criada.titulo || criada.codigo || "Proposta",
+        cliente ? `Vinculada ao cliente ${cliente.nome}` : `Criada a partir do modelo ${modelo}`,
+      );
       await carregarTudo();
       setAberta(criada.id);
     });
@@ -403,6 +525,13 @@ function AppPrivado({
           cliente: cliente ?? undefined,
         }),
       );
+      void registrarLog(
+        empresaAtiva.id,
+        "criou",
+        "proposta",
+        criada.titulo || criada.codigo || "Proposta",
+        `Criada a partir do modelo próprio "${modelo.nome}"`,
+      );
       await carregarTudo();
       setAberta(criada.id);
     });
@@ -410,21 +539,66 @@ function AppPrivado({
 
   const salvarComoModelo = async (dados: NovoModeloEmpresa) => {
     await colModelos.criar(dados);
+    void registrarLog(dados.empresaId, "criou", "modelo", dados.nome, dados.descricao);
     await carregarTudo();
   };
 
   const removerModeloProprio = (id: string) => {
+    const alvo = modelosProprios.find((m) => m.id === id);
     void agir(async () => {
       await colModelos.remover(id);
+      if (alvo) {
+        void registrarLog(alvo.empresaId, "excluiu", "modelo", alvo.nome, "Modelo próprio removido.");
+      }
       await carregarTudo();
     });
   };
 
   const mudarStatus = (id: string, status: StatusProposta) => {
+    const alvo = propostas.find((p) => p.id === id);
     void agir(async () => {
       const atualizada = await colPropostas.atualizar(id, { status });
       setPropostas((lista) => lista.map((p) => (p.id === id ? atualizada : p)));
+      if (alvo) {
+        const acaoLog: LogAtividade["acao"] =
+          status === "aceita" ? "aprovou" : status === "enviada" ? "enviou" : "editou";
+        void registrarLog(
+          alvo.empresaId,
+          acaoLog,
+          "proposta",
+          alvo.titulo || alvo.codigo || "Proposta",
+          `Status alterado para "${status}"`,
+        );
+      }
     });
+  };
+
+  const decidirAprovacao = async (
+    id: string,
+    decisao: StatusAprovacaoInterna,
+    nota: string,
+  ) => {
+    const alvo = propostas.find((p) => p.id === id);
+    const patch: Partial<Proposta> = {
+      aprovacaoInterna: decisao,
+      aprovacaoNota: nota,
+      aprovadaInternamenteEm: decisao === "aprovada" ? new Date().toISOString() : null,
+    };
+    const atualizada = await colPropostas.atualizar(id, patch);
+    setPropostas((lista) => lista.map((p) => (p.id === id ? atualizada : p)));
+    if (alvo) {
+      void registrarLog(
+        alvo.empresaId,
+        decisao === "aprovada" ? "aprovou" : "editou",
+        "proposta",
+        alvo.titulo || alvo.codigo || "Proposta",
+        decisao === "aprovada"
+          ? `Aprovada internamente para envio. ${nota}`
+          : decisao === "rejeitada"
+            ? `Ajuste solicitado na aprovação interna: ${nota}`
+            : `Marcada para aprovação interna: ${nota}`,
+      );
+    }
   };
 
   const duplicar = (origem: Proposta) => {
@@ -438,6 +612,16 @@ function AppPrivado({
         titulo: `${origem.titulo || "Proposta"} (cópia)`,
         emitida_em: new Date().toLocaleDateString("sv-SE"),
         itens: origem.itens.map((i) => ({ ...i, id: novoId() })),
+        publicToken: undefined,
+        publicoAtivo: false,
+        visualizacoes: 0,
+        ultimaVisualizacaoEm: null,
+        aceitaEm: null,
+        aceiteNome: "",
+        aceiteDocumento: "",
+        aceiteEmail: "",
+        aceiteObservacao: "",
+        aceiteHash: "",
         exemplo: false,
       });
       await carregarTudo();
@@ -445,11 +629,22 @@ function AppPrivado({
     });
   };
 
-  const apagar = (id: string) =>
-    agir(async () => {
+  const apagar = (id: string) => {
+    const alvo = propostas.find((p) => p.id === id);
+    return agir(async () => {
       await colPropostas.remover(id);
+      if (alvo) {
+        void registrarLog(
+          alvo.empresaId,
+          "excluiu",
+          "proposta",
+          alvo.titulo || alvo.codigo || "Proposta",
+          "Proposta removida.",
+        );
+      }
       await carregarTudo();
     });
+  };
 
   const apagarExemplos = () => {
     if (!empresaAtiva) return;
@@ -463,35 +658,111 @@ function AppPrivado({
 
   const criarCliente = async (dados: NovoCliente) => {
     await colClientes.criar(dados);
+    void registrarLog(dados.empresaId, "criou", "cliente", dados.nome, dados.empresa || dados.email);
     await carregarTudo();
+  };
+
+  const importarClientesLote = async (itens: NovoCliente[]): Promise<number> => {
+    if (!empresaAtiva || itens.length === 0) return 0;
+    const criados = await colClientes.criarLote(itens);
+    void registrarLog(
+      empresaAtiva.id,
+      "importou",
+      "cliente",
+      `${criados.length} cliente(s)`,
+      "Importação via planilha CSV concluída.",
+    );
+    await carregarTudo();
+    return criados.length;
   };
 
   const atualizarCliente = async (id: string, dados: Partial<Cliente>) => {
-    await colClientes.atualizar(id, dados);
+    const atual = await colClientes.atualizar(id, dados);
+    void registrarLog(atual.empresaId, "editou", "cliente", atual.nome, "Cadastro atualizado.");
     await carregarTudo();
   };
 
-  const removerCliente = (id: string) =>
+  const removerCliente = (id: string) => {
+    const alvo = clientes.find((c) => c.id === id);
     void agir(async () => {
       await colClientes.remover(id);
+      if (alvo) {
+        void registrarLog(alvo.empresaId, "excluiu", "cliente", alvo.nome, "Cliente removido.");
+      }
       await carregarTudo();
     });
+  };
 
   const criarServico = async (dados: NovoServico) => {
     await colServicos.criar(dados);
+    void registrarLog(dados.empresaId, "criou", "catalogo", dados.nome, dados.categoria);
     await carregarTudo();
+  };
+
+  const importarServicosLote = async (itens: NovoServico[]): Promise<number> => {
+    if (!empresaAtiva || itens.length === 0) return 0;
+    const criados = await colServicos.criarLote(itens);
+    void registrarLog(
+      empresaAtiva.id,
+      "importou",
+      "catalogo",
+      `${criados.length} item(ns) no catálogo`,
+      "Importação via planilha CSV concluída.",
+    );
+    await carregarTudo();
+    return criados.length;
   };
 
   const atualizarServico = async (id: string, dados: Partial<ServicoCatalogo>) => {
-    await colServicos.atualizar(id, dados);
+    const atual = await colServicos.atualizar(id, dados);
+    void registrarLog(atual.empresaId, "editou", "catalogo", atual.nome, "Item do catálogo atualizado.");
     await carregarTudo();
   };
 
-  const removerServico = (id: string) =>
+  const removerServico = (id: string) => {
+    const alvo = servicos.find((s) => s.id === id);
     void agir(async () => {
       await colServicos.remover(id);
+      if (alvo) {
+        void registrarLog(alvo.empresaId, "excluiu", "catalogo", alvo.nome, "Item removido do catálogo.");
+      }
       await carregarTudo();
     });
+  };
+
+  const convidarMembro = async (dados: NovoMembroEquipe) => {
+    const criado = await colMembros.criar(dados);
+    setMembros((antigos) => [criado, ...antigos]);
+    void registrarLog(
+      dados.empresaId,
+      "criou",
+      "empresa",
+      dados.nome,
+      `Convite enviado para ${dados.email} (${dados.papel})`,
+    );
+  };
+
+  const atualizarMembro = async (id: string, dados: Partial<MembroEquipe>) => {
+    const atualizado = await colMembros.atualizar(id, dados);
+    setMembros((antigos) => antigos.map((m) => (m.id === id ? atualizado : m)));
+  };
+
+  const removerMembro = (id: string) => {
+    const alvo = membros.find((m) => m.id === id);
+    void agir(async () => {
+      await colMembros.remover(id);
+      setMembros((antigos) => antigos.filter((m) => m.id !== id));
+      if (alvo) {
+        void registrarLog(
+          alvo.empresaId,
+          "excluiu",
+          "empresa",
+          alvo.nome,
+          `Acesso revogado (${alvo.email})`,
+        );
+      }
+    });
+  };
 
   if (carregando || !empresaAtiva) {
     return (
@@ -518,7 +789,6 @@ function AppPrivado({
           void agir(async () => {
             await carregarTudo();
             setAberta(null);
-            setAba("propostas");
           })
         }
         onIrParaMarca={() =>
@@ -538,6 +808,8 @@ function AppPrivado({
   const clientesDaEmpresa = clientes.filter((c) => c.empresaId === empresaAtiva.id);
   const servicosDaEmpresa = servicos.filter((s) => s.empresaId === empresaAtiva.id);
   const modelosDaEmpresa = modelosProprios.filter((m) => m.empresaId === empresaAtiva.id);
+  const logsDaEmpresa = logs.filter((l) => l.empresaId === empresaAtiva.id);
+  const membrosDaEmpresa = membros.filter((m) => m.empresaId === empresaAtiva.id);
 
   return (
     <>
@@ -545,14 +817,34 @@ function AppPrivado({
         empresas={empresas}
         ativa={empresaAtiva}
         aba={aba}
+        propostas={propostasDaEmpresa}
+        clientes={clientesDaEmpresa}
+        servicos={servicosDaEmpresa}
         onMudarAba={setAba}
+        onAbrirProposta={setAberta}
         onSelecionarEmpresa={selecionarEmpresa}
         onNovaEmpresa={() => setModalEmpresa(true)}
+        onAbrirOnboarding={() => setOnboardingAberto(true)}
         usuarioEmail={sessao?.user?.email}
         modoNuvem={modoNuvem}
         onSair={() => void sairDaConta()}
         erro={erro}
       >
+        {aba === "dashboard" && (
+          <Dashboard
+            empresa={empresaAtiva}
+            empresasTotal={empresas.length}
+            propostas={propostasDaEmpresa}
+            modelos={modelosDaEmpresa}
+            servicos={servicosDaEmpresa}
+            clientes={clientesDaEmpresa}
+            onAbrirProposta={setAberta}
+            onNovaProposta={() => setModalNovaProposta(true)}
+            onMudarAba={setAba}
+            onAtualizar={() => void carregarTudo()}
+          />
+        )}
+
         {aba === "propostas" && (
           <Home
             empresa={empresaAtiva}
@@ -570,12 +862,34 @@ function AppPrivado({
           />
         )}
 
+        {aba === "modelos" && (
+          <Modelos
+            empresa={empresaAtiva}
+            modelosProprios={modelosDaEmpresa}
+            onUsarProprio={(m) => novaDeModeloProprio(m)}
+            onUsarBase={(m) => nova(m)}
+            onRemoverProprio={removerModeloProprio}
+          />
+        )}
+
+        {aba === "pipeline" && (
+          <Pipeline
+            empresa={empresaAtiva}
+            propostas={propostasDaEmpresa}
+            onAbrir={setAberta}
+            onMudarStatus={mudarStatus}
+            onNovaProposta={() => setModalNovaProposta(true)}
+            onAtualizar={() => void carregarTudo()}
+          />
+        )}
+
         {aba === "clientes" && (
           <Clientes
             empresa={empresaAtiva}
             clientes={clientesDaEmpresa}
             propostas={propostasDaEmpresa}
             onCriar={criarCliente}
+            onImportarLote={importarClientesLote}
             onAtualizar={atualizarCliente}
             onRemover={removerCliente}
             onNovaPropostaParaCliente={(c) => setClienteParaProposta(c)}
@@ -587,8 +901,39 @@ function AppPrivado({
             empresa={empresaAtiva}
             servicos={servicosDaEmpresa}
             onCriar={criarServico}
+            onImportarLote={importarServicosLote}
             onAtualizar={atualizarServico}
             onRemover={removerServico}
+          />
+        )}
+
+        {aba === "aprovacoes" && (
+          <Aprovacoes
+            empresa={empresaAtiva}
+            propostas={propostasDaEmpresa}
+            onAbrirProposta={setAberta}
+            onDecidirAprovacao={decidirAprovacao}
+            onAtualizar={() => void carregarTudo()}
+          />
+        )}
+
+        {aba === "insights" && (
+          <Insights
+            empresa={empresaAtiva}
+            propostas={propostasDaEmpresa}
+            modelosProprios={modelosDaEmpresa}
+            onAbrirProposta={setAberta}
+            onAtualizar={() => void carregarTudo()}
+          />
+        )}
+
+        {aba === "logs" && (
+          <LogsAcesso
+            empresa={empresaAtiva}
+            logs={logsDaEmpresa}
+            propostas={propostasDaEmpresa}
+            usuarioEmail={sessao?.user?.email}
+            onAtualizar={() => void carregarTudo()}
           />
         )}
 
@@ -609,7 +954,7 @@ function AppPrivado({
             propostas={propostas}
             onSelecionar={(id) => {
               selecionarEmpresa(id);
-              setAba("propostas");
+              setAba("dashboard");
             }}
             onEditarMarca={(id) => {
               selecionarEmpresa(id);
@@ -619,7 +964,43 @@ function AppPrivado({
             onRemover={removerEmpresa}
           />
         )}
+
+        {aba === "configuracoes" && (
+          <Configuracoes
+            empresa={empresaAtiva}
+            empresas={empresas}
+            propostas={propostasDaEmpresa}
+            todasPropostas={propostas}
+            clientes={clientesDaEmpresa}
+            servicos={servicosDaEmpresa}
+            modelos={modelosDaEmpresa}
+            logs={logsDaEmpresa}
+            membros={membrosDaEmpresa}
+            perfil={perfil}
+            usuarioEmail={sessao?.user?.email}
+            modoNuvem={modoNuvem}
+            onSalvarPerfil={salvarPerfil}
+            onPreviewEmpresa={previewLocalEmpresa}
+            onSalvarEmpresa={atualizarEmpresa}
+            onAplicarIdentidadePropostas={aplicarIdentidadeNasPropostas}
+            onSelecionarEmpresa={selecionarEmpresa}
+            onNovaEmpresa={() => setModalEmpresa(true)}
+            onRemoverEmpresa={removerEmpresa}
+            onConvidarMembro={convidarMembro}
+            onAtualizarMembro={atualizarMembro}
+            onRemoverMembro={removerMembro}
+            onSair={() => void sairDaConta()}
+          />
+        )}
+
+        {aba === "ajuda" && <CentralAjuda onIrParaAba={setAba} />}
       </LayoutWorkspace>
+
+      <BotaoSuporteFlutuante
+        oculto={perfil.ocultarBotaoFlutuante}
+        onIrParaAba={setAba}
+        onOcultar={() => void salvarPerfil({ ocultarBotaoFlutuante: true })}
+      />
 
       <NovaEmpresaModal
         aberto={modalEmpresa}
@@ -627,19 +1008,31 @@ function AppPrivado({
         onCriar={criarEmpresa}
       />
 
+      <OnboardingModal
+        aberto={onboardingAberto}
+        emailUsuario={sessao?.user?.email}
+        onConcluir={criarEmpresa}
+        onPular={() => setOnboardingAberto(false)}
+      />
+
       <NovaPropostaModal
-        aberto={Boolean(clienteParaProposta)}
+        aberto={modalNovaProposta || Boolean(clienteParaProposta)}
         empresa={empresaAtiva}
         modelosProprios={modelosDaEmpresa}
         clienteInicial={clienteParaProposta}
-        onFechar={() => setClienteParaProposta(null)}
+        onFechar={() => {
+          setModalNovaProposta(false);
+          setClienteParaProposta(null);
+        }}
         onEscolherBase={(m) => {
           const cli = clienteParaProposta;
+          setModalNovaProposta(false);
           setClienteParaProposta(null);
           nova(m, cli);
         }}
         onEscolherProprio={(m) => {
           const cli = clienteParaProposta;
+          setModalNovaProposta(false);
           setClienteParaProposta(null);
           novaDeModeloProprio(m, cli);
         }}

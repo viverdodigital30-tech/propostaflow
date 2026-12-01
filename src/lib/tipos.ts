@@ -11,9 +11,36 @@ export type SegmentoId =
   | "obras"
   | "outro";
 
-export type StatusProposta = "rascunho" | "enviada" | "aceita" | "recusada";
+export type StatusProposta =
+  | "rascunho"
+  | "enviada"
+  | "visualizada"
+  | "negociando"
+  | "aceita"
+  | "recusada";
 
 export type TipoCobranca = "unico" | "mensal";
+
+export type TipoItemCatalogo = "servico" | "produto" | "assinatura" | "licenca";
+
+export type TipoPessoa = "pf" | "pj";
+
+export type StatusAprovacaoInterna = "dispensada" | "pendente" | "aprovada" | "rejeitada";
+
+export type ArtigoMarca = "feminino" | "masculino" | "sem";
+
+export type RedesSociaisEmpresa = {
+  instagram?: string;
+  linkedin?: string;
+  youtube?: string;
+  whatsapp?: string;
+};
+
+export type EstiloCardMarca = {
+  raio?: "reto" | "medio" | "amplo";
+  borda?: "nenhuma" | "suave" | "marcada";
+  sombra?: "nenhuma" | "sutil" | "destaque";
+};
 
 export type Empresa = {
   id: string;
@@ -34,6 +61,16 @@ export type Empresa = {
   pagamentoPadrao: string;
   condicoesPadrao: string;
   assinaturaPadrao: string;
+  artigoMarca?: ArtigoMarca;
+  emailComercial?: string;
+  telefoneComercial?: string;
+  siteUrl?: string;
+  cep?: string;
+  endereco?: string;
+  redesSociais?: RedesSociaisEmpresa;
+  rodapeTexto?: string;
+  ocultarSelo?: boolean;
+  estiloCard?: EstiloCardMarca;
   exemplo?: boolean;
 };
 
@@ -44,6 +81,7 @@ export type Cliente = {
   criado_em: string;
   atualizado_em: string;
   empresaId: string;
+  tipoPessoa?: TipoPessoa;
   nome: string;
   empresa: string;
   email: string;
@@ -59,12 +97,14 @@ export type ServicoCatalogo = {
   criado_em: string;
   atualizado_em: string;
   empresaId: string;
+  tipoItem?: TipoItemCatalogo;
   nome: string;
   descricao: string;
   preco: number;
   cobranca: TipoCobranca;
   unidade: string;
   categoria: string;
+  imagemUrl?: string;
 };
 
 export type NovoServico = Omit<ServicoCatalogo, "id" | "criado_em" | "atualizado_em">;
@@ -142,7 +182,64 @@ export type Proposta = {
   aceiteEmail?: string;
   aceiteObservacao?: string;
   aceiteHash?: string;
+  aprovacaoInterna?: StatusAprovacaoInterna;
+  aprovacaoNota?: string;
+  aprovadaInternamenteEm?: string | null;
+  ocultarSelo?: boolean;
+  rodapeTexto?: string;
 };
+
+export type PapelMembro = "admin" | "gestor" | "vendedor" | "leitor";
+export type StatusMembro = "ativo" | "pendente" | "suspenso";
+
+export type MembroEquipe = {
+  id: string;
+  criado_em: string;
+  atualizado_em?: string;
+  empresaId: string;
+  nome: string;
+  email: string;
+  papel: PapelMembro;
+  status: StatusMembro;
+};
+
+export type NovoMembroEquipe = Omit<MembroEquipe, "id" | "criado_em" | "atualizado_em">;
+
+export type PreferenciaCanalNotificacao = {
+  plataforma: boolean;
+  email: boolean;
+  whatsapp: boolean;
+};
+
+export type PerfilConta = {
+  id: string;
+  criado_em: string;
+  atualizado_em?: string;
+  nomeExibicao: string;
+  telefone: string;
+  dataNascimento: string;
+  avatarUrl: string;
+  ocultarBotaoFlutuante: boolean;
+  receberNovidadesEmail: boolean;
+  resumoSemanalEmail: boolean;
+  preferenciasNotificacao: Record<string, PreferenciaCanalNotificacao>;
+  codigoResgatado: string;
+};
+
+export type NovoPerfilConta = Omit<PerfilConta, "id" | "criado_em" | "atualizado_em">;
+
+export type LogAtividade = {
+  id: string;
+  criado_em: string;
+  atualizado_em?: string;
+  empresaId: string;
+  acao: "criou" | "editou" | "enviou" | "aprovou" | "excluiu" | "importou";
+  entidade: "proposta" | "cliente" | "catalogo" | "modelo" | "empresa";
+  itemNome: string;
+  detalhes: string;
+};
+
+export type NovoLogAtividade = Omit<LogAtividade, "id" | "criado_em" | "atualizado_em">;
 
 export type EventoProposta = {
   id: string;

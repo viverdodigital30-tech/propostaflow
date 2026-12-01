@@ -22,6 +22,16 @@ create table if not exists public.empresas (
   pagamento_padrao text not null default '',
   condicoes_padrao text not null default '',
   assinatura_padrao text not null default '',
+  artigo_marca text not null default 'sem',
+  email_comercial text not null default '',
+  telefone_comercial text not null default '',
+  site_url text not null default '',
+  cep text not null default '',
+  endereco text not null default '',
+  redes_sociais jsonb not null default '{}'::jsonb,
+  rodape_texto text not null default '',
+  ocultar_selo boolean not null default false,
+  estilo_card jsonb not null default '{"raio":"medio","borda":"suave","sombra":"sutil"}'::jsonb,
   exemplo boolean not null default false,
   criado_em timestamptz not null default now(),
   atualizado_em timestamptz not null default now()
@@ -32,6 +42,7 @@ create table if not exists public.clientes (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null references auth.users(id) on delete cascade default auth.uid(),
   empresa_id uuid not null references public.empresas(id) on delete cascade,
+  tipo_pessoa text not null default 'pj',
   nome text not null,
   empresa text not null default '',
   email text not null default '',
@@ -47,12 +58,14 @@ create table if not exists public.servicos (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null references auth.users(id) on delete cascade default auth.uid(),
   empresa_id uuid not null references public.empresas(id) on delete cascade,
+  tipo_item text not null default 'servico',
   nome text not null,
   descricao text not null default '',
   preco numeric(12,2) not null default 0,
   cobranca text not null default 'unico',
   unidade text not null default 'un',
   categoria text not null default '',
+  imagem_url text not null default '',
   criado_em timestamptz not null default now(),
   atualizado_em timestamptz not null default now()
 );
@@ -111,6 +124,54 @@ create table if not exists public.propostas (
   emitida_em text not null default '',
   condicoes text not null default '',
   exemplo boolean not null default false,
+  aprovacao_interna text not null default 'dispensada',
+  aprovacao_nota text not null default '',
+  aprovada_internamente_em timestamptz,
+  ocultar_selo boolean not null default false,
+  rodape_texto text not null default '',
+  criado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now()
+);
+
+-- 7. Membros e convites da equipe (por empresa)
+create table if not exists public.membros_equipe (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id) on delete cascade default auth.uid(),
+  empresa_id uuid not null references public.empresas(id) on delete cascade,
+  nome text not null default '',
+  email text not null,
+  papel text not null default 'vendedor',
+  status text not null default 'pendente',
+  criado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now()
+);
+
+-- 8. Perfil e preferências da conta do usuário
+create table if not exists public.perfis_conta (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id) on delete cascade default auth.uid(),
+  nome_exibicao text not null default '',
+  telefone text not null default '',
+  data_nascimento text not null default '',
+  avatar_url text not null default '',
+  ocultar_botao_flutuante boolean not null default false,
+  receber_novidades_email boolean not null default true,
+  resumo_semanal_email boolean not null default true,
+  preferencias_notificacao jsonb not null default '{}'::jsonb,
+  codigo_resgatado text not null default '',
+  criado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now()
+);
+
+-- 6. Logs administrativos de atividades (por empresa)
+create table if not exists public.logs_atividade (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id) on delete cascade default auth.uid(),
+  empresa_id uuid not null references public.empresas(id) on delete cascade,
+  acao text not null default 'editou',
+  entidade text not null default 'proposta',
+  item_nome text not null default '',
+  detalhes text not null default '',
   criado_em timestamptz not null default now(),
   atualizado_em timestamptz not null default now()
 );
@@ -125,6 +186,8 @@ create index if not exists idx_modelos_empresa on public.modelos(owner_id, empre
 create index if not exists idx_modelos_empresa_id on public.modelos(empresa_id);
 create index if not exists idx_propostas_empresa on public.propostas(owner_id, empresa_id, atualizado_em desc);
 create index if not exists idx_propostas_empresa_id on public.propostas(empresa_id);
+create index if not exists idx_logs_atividade_empresa on public.logs_atividade(owner_id, empresa_id, criado_em desc);
+create index if not exists idx_logs_atividade_empresa_id on public.logs_atividade(empresa_id);
 
 -- Permissões explícitas na Data API apenas para usuários autenticados
 grant select, insert, update, delete on public.empresas to authenticated;
@@ -132,6 +195,7 @@ grant select, insert, update, delete on public.clientes to authenticated;
 grant select, insert, update, delete on public.servicos to authenticated;
 grant select, insert, update, delete on public.modelos to authenticated;
 grant select, insert, update, delete on public.propostas to authenticated;
+grant select, insert, update, delete on public.logs_atividade to authenticated;
 
 -- Row Level Security (isolamento rigoroso por conta autenticada com (select auth.uid()))
 alter table public.empresas enable row level security;
@@ -139,6 +203,7 @@ alter table public.clientes enable row level security;
 alter table public.servicos enable row level security;
 alter table public.modelos enable row level security;
 alter table public.propostas enable row level security;
+alter table public.logs_atividade enable row level security;
 
 drop policy if exists "empresas_owner_all" on public.empresas;
 create policy "empresas_owner_all" on public.empresas
@@ -166,6 +231,12 @@ create policy "modelos_owner_all" on public.modelos
 
 drop policy if exists "propostas_owner_all" on public.propostas;
 create policy "propostas_owner_all" on public.propostas
+  for all to authenticated
+  using ((select auth.uid()) = owner_id)
+  with check ((select auth.uid()) = owner_id);
+
+drop policy if exists "logs_atividade_owner_all" on public.logs_atividade;
+create policy "logs_atividade_owner_all" on public.logs_atividade
   for all to authenticated
   using ((select auth.uid()) = owner_id)
   with check ((select auth.uid()) = owner_id);
