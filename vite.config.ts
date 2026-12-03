@@ -5,7 +5,12 @@ export default defineConfig({
   plugins: [react()],
   server: {
     watch: {
-      ignored: ["**/telas do sistema/**", "**/PROPOSTA FLOW LOGOS/**", "**/Logos/**"],
+      ignored: [
+        "**/telas do sistema/**",
+        "**/telas da landing page/**",
+        "**/PROPOSTA FLOW LOGOS/**",
+        "**/Logos/**",
+      ],
     },
   },
   build: {

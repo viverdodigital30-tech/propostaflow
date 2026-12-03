@@ -36,18 +36,31 @@
         background-size: 20px 20px;
       }
       .pf-hero-grid {
-        background-size: 48px 48px;
+        background-size: 52px 52px;
         background-image:
-          linear-gradient(to right, rgba(15, 23, 42, 0.055) 1px, transparent 1px),
-          linear-gradient(to bottom, rgba(15, 23, 42, 0.055) 1px, transparent 1px);
+          linear-gradient(to right, rgba(15, 23, 42, 0.048) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(15, 23, 42, 0.048) 1px, transparent 1px);
       }
       .pf-dot-grid {
-        background-image: radial-gradient(rgba(37, 99, 235, 0.13) 1px, transparent 1px);
-        background-size: 22px 22px;
+        background-image: radial-gradient(rgba(2, 132, 199, 0.12) 1px, transparent 1px);
+        background-size: 24px 24px;
       }
       .pf-col-grid {
         background-size: 12.5% 100%;
-        background-image: linear-gradient(to right, rgba(15, 23, 42, 0.045) 1px, transparent 1px);
+        background-image: linear-gradient(to right, rgba(15, 23, 42, 0.042) 1px, transparent 1px);
+      }
+      @keyframes pf-cursor-blink {
+        0%, 49% { opacity: 1; }
+        50%, 100% { opacity: 0; }
+      }
+      .pf-cursor {
+        display: inline-block;
+        width: 3px;
+        height: 0.88em;
+        margin-left: 3px;
+        vertical-align: -0.08em;
+        background-color: #0284c7;
+        animation: pf-cursor-blink 1s infinite;
       }
       @keyframes pf-marquee {
         0% { transform: translateX(0); }
@@ -56,7 +69,7 @@
       .pf-marquee-track {
         display: flex;
         width: max-content;
-        animation: pf-marquee 34s linear infinite;
+        animation: pf-marquee 32s linear infinite;
       }
       .pf-marquee-track:hover {
         animation-play-state: paused;
