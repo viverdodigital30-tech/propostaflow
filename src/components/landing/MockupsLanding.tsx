@@ -1140,7 +1140,7 @@ export function QuatroAbasCriacaoMockup() {
                     <span>Válida por 15 dias</span>
                   </div>
                   <p className="mt-2 text-base font-extrabold">Arquitetura Comercial & Performance</p>
-                  <p className="mt-0.5 text-xs opacity-90">Preparada para Grupo Alvorada S/A</p>
+                  <p className="mt-0.5 text-xs opacity-90">Preparada para Horizonte Engenharia S/A</p>
                 </div>
                 <div className="mt-3 flex items-center justify-between text-[11px] text-slate-600">
                   <span>Ocultar selo da plataforma</span>
@@ -1336,7 +1336,7 @@ export function CertificadoComplianceMockup() {
                 ACEITE ELETRÔNICO REGISTRADO
               </p>
               <p className="text-xs text-emerald-700">
-                Proposta aprovada e assinada · Grupo Alvorada S/A
+                Proposta aprovada e assinada · Beta Tech Sistemas S/A
               </p>
             </div>
           </div>
@@ -1344,7 +1344,7 @@ export function CertificadoComplianceMockup() {
 
         <dl className="mt-5 divide-y divide-slate-100 text-xs tabular-nums">
           {[
-            ["SIGNATÁRIO", "Ricardo Mendes · CPF ***.418.920-**"],
+            ["SIGNATÁRIO", "Fernanda Alencar · CPF ***.418.920-**"],
             ["DATA E HORA OFICIAL", "03/12/2026 às 14:32:18 (BRT / UTC-3)"],
             ["LOCALIZAÇÃO & REDE", "São Paulo, SP · Conexão TLS 1.3 verificada"],
             ["DISPOSITIVO", "Chrome 131 · macOS Sequoia · Consentimento explícito"],
@@ -1370,8 +1370,8 @@ export function CertificadoComplianceMockup() {
         </div>
 
         <p className="mt-4 text-center text-[11px] text-slate-500">
-          Validade jurídica respaldada pela <strong>MP 2.200-2/2001 (§ 2º)</strong> e{" "}
-          <strong>Lei 14.063/2020</strong> · Custódia em São Paulo (sa-east-1).
+          Documento assinado eletronicamente com integridade verificável e registro imutável de
+          auditoria.
         </p>
       </div>
     </div>

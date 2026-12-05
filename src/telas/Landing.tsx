@@ -43,21 +43,22 @@ type Props = {
 };
 
 const TERMOS_TYPEWRITER = [
-  "hora certa.",
-  "leitura do preço.",
-  "reabertura do sócio.",
-  "decisão final.",
+  "no momento exato.",
+  "quem releu o preço.",
+  "assim que reabrirem.",
+  "antes do concorrente.",
+  "com contexto real.",
 ];
 
 const PLANOS = [
   {
-    nome: "Free",
-    subtitulo: "Para freelancers e autônomos organizarem propostas profissionais sem custo.",
+    nome: "Grátis",
+    subtitulo: "Para profissionais liberais e autônomos enviarem propostas padronizadas sem custo.",
     mensal: "Grátis",
     anual: "Grátis",
     detalheCiclo: "",
     destaqueLaranja: false,
-    cta: "Começar grátis",
+    cta: "Começar agora",
     estiloBotao: "outline" as const,
     limites: [
       ["Áreas de Trabalho", "1"],
@@ -73,19 +74,19 @@ const PLANOS = [
       "Identidade visual personalizada",
       "Catálogo de produtos e serviços",
       "Exportação em PDF A4 executivo",
-      "Resumo pronto para WhatsApp",
-      "Link público com aceite digital",
-      "Redator de propostas com IA",
+      "Resumo formatado para WhatsApp",
+      "Link público com aceite eletrônico",
+      "Redator comercial com IA",
     ],
   },
   {
     nome: "Starter",
-    subtitulo: "Para equipes comerciais com rastreio completo, pipeline e aprovação interna.",
+    subtitulo: "Para equipes comerciais que buscam rastreamento completo, funil ativo e alçada interna.",
     mensal: "R$ 97",
     anual: "R$ 77",
     detalheCiclo: "R$ 924 cobrado anualmente",
     destaqueLaranja: true,
-    cta: "Testar grátis",
+    cta: "Testar por 14 dias",
     estiloBotao: "orange" as const,
     limites: [
       ["Áreas de Trabalho", "3"],
@@ -98,22 +99,22 @@ const PLANOS = [
       ["Créditos de IA / mês", "200"],
     ],
     recursos: [
-      "Tudo do plano Free",
-      "Contagem e alertas de abertura ao vivo",
+      "Tudo do plano Grátis",
+      "Alertas e contagem de leituras ao vivo",
       "Pipeline Kanban de 6 etapas",
-      "Aceite eletrônico com Hash SHA-256",
-      "Alçada de aprovação interna",
-      "Importação e exportação via CSV",
+      "Certificado digital com Hash SHA-256",
+      "Fluxo de aprovação interna de descontos",
+      "Importação e exportação via planilha CSV",
     ],
   },
   {
     nome: "Pro",
-    subtitulo: "Para empresas em escala com múltiplas marcas, insights IA e auditoria completa.",
+    subtitulo: "Para operações em escala com múltiplas marcas, insights com IA e auditoria avançada.",
     mensal: "R$ 249",
     anual: "R$ 199",
     detalheCiclo: "R$ 2.388 cobrado anualmente",
     destaqueLaranja: false,
-    cta: "Testar grátis",
+    cta: "Testar plano Pro",
     estiloBotao: "brand" as const,
     limites: [
       ["Áreas de Trabalho", "10"],
@@ -127,21 +128,21 @@ const PLANOS = [
     ],
     recursos: [
       "Tudo do plano Starter",
-      "Diagnóstico comercial com IA",
-      "Ocultar selo da plataforma nas propostas",
-      "Extração automática de cores da logo",
-      "Logs administrativos de acesso e LGPD",
-      "Gestão multi-CNPJ independente",
+      "Diagnóstico comercial assistido por IA",
+      "Remoção do selo da plataforma nas propostas",
+      "Extração automática das cores do logotipo",
+      "Logs administrativos e portabilidade LGPD",
+      "Gestão multi-CNPJ com bases isoladas",
     ],
   },
   {
     nome: "Enterprise",
-    subtitulo: "Para operações corporativas que exigem limites sob medida, SLA e domínio próprio.",
+    subtitulo: "Para grupos empresariais que demandam volumes sob medida, SLA dedicado e domínio próprio.",
     mensal: "R$ 649",
     anual: "R$ 549",
     detalheCiclo: "Cobrança anual corporativa",
     destaqueLaranja: false,
-    cta: "Personalizar",
+    cta: "Falar com consultor",
     estiloBotao: "dark" as const,
     limites: [
       ["Áreas de Trabalho", "20+"],
@@ -155,82 +156,82 @@ const PLANOS = [
     ],
     recursos: [
       "Tudo do plano Pro",
-      "White Label com domínio próprio CNAME",
-      "Disparo de e-mails com SMTP corporativo",
-      "Prévia neutra personalizada no WhatsApp",
-      " Exportação de auditoria para DPO",
-      "Atendimento prioritário e onboarding",
+      "White Label com domínio próprio (CNAME)",
+      "Envio transacional com SMTP corporativo",
+      "Prévia personalizada de links no WhatsApp",
+      "Exportação dedicada de auditoria para DPO",
+      "Implantação assistida e suporte prioritário",
     ],
   },
 ];
 
 const FAQ_ITENS = [
   {
-    p: "Preciso cadastrar cartão de crédito pra começar o teste?",
-    r: "Não. Você cria sua conta gratuitamente sem informar cartão de crédito e já pode configurar sua empresa, subir seu logotipo e enviar propostas reais.",
+    p: "Preciso cadastrar cartão de crédito para começar o teste gratuito?",
+    r: "Não. Você cria sua conta sem informar dados bancários e já pode configurar sua empresa, enviar seu logotipo e compartilhar propostas reais imediatamente.",
   },
   {
     p: "O que acontece quando o período de avaliação de 14 dias termina?",
-    r: "Suas propostas, clientes e catálogo continuam salvos com segurança. Você pode escolher um plano compatível com seu volume ou seguir no plano Free sem perder dados.",
+    r: "Suas propostas, clientes e itens do catálogo permanecem salvos com total segurança. Você pode assinar o plano ideal para o seu volume ou continuar na modalidade gratuita sem perder seu histórico.",
   },
   {
-    p: "O meu cliente precisa criar conta ou instalar algo pra abrir a proposta?",
-    r: "Não. O cliente abre o link exclusivo direto no celular ou computador, lê a proposta formatada com a sua marca, baixa em PDF se quiser e assina digitalmente em poucos segundos.",
+    p: "O meu cliente precisa criar conta ou instalar algum aplicativo para abrir a proposta?",
+    r: "Não. O destinatário acessa o link exclusivo direto no navegador do celular ou computador, lê o documento com a identidade da sua marca, baixa a versão em PDF se desejar e confirma o aceite em segundos.",
   },
   {
-    p: "Como funciona o rastreamento de leitura pós-envio?",
-    r: "Cada proposta compartilhada gera um link único criptografado. Sempre que o cliente abre ou reabre o documento, registramos a contagem, data e hora e destacamos propostas quentes no Pipeline.",
+    p: "Como funciona o rastreamento de abertura após o envio?",
+    r: "Cada proposta compartilhada recebe um endereço único protegido. Sempre que o decisor abre ou revisita o material, o painel contabiliza o acesso, registra o horário e destaca as negociações mais aquecidas.",
   },
   {
-    p: "O cliente percebe que a leitura da proposta está sendo acompanhada?",
-    r: "Não. Para o seu cliente, a experiência é a de uma página executiva limpa, rápida e responsiva com a identidade visual da sua empresa.",
+    p: "O destinatário percebe que a leitura está sendo monitorada?",
+    r: "Não. Para quem recebe, a experiência é a de uma apresentação executiva limpa, veloz e adaptada a qualquer tela, assinada exclusivamente pela sua empresa.",
   },
   {
-    p: "A assinatura eletrônica tem validade jurídica real no Brasil?",
-    r: "Sim. No aceite, calculamos um código criptográfico único (Hash SHA-256) amarrando itens, valores, data/hora oficial e identificação do signatário, respaldado pela MP 2.200-2/2001 (§ 2º) e Lei 14.063/2020.",
+    p: "O aceite eletrônico possui validade jurídica no Brasil?",
+    r: "Sim. No ato da confirmação, o sistema gera uma assinatura criptográfica imutável (Hash SHA-256) vinculando escopo, valores, carimbo de tempo e identificação do aprovador, nos termos da legislação brasileira aplicável a assinaturas eletrônicas.",
   },
   {
-    p: "O sistema atende aos requisitos da LGPD e isolamento entre empresas?",
-    r: "Sim. Utilizamos Row Level Security forçado no PostgreSQL, senhas com hash irreversível Bcrypt, servidores em São Paulo e exportação completa de portabilidade em JSON a qualquer momento.",
+    p: "Como o PropostaFlow protege o sigilo comercial e a conformidade com a LGPD?",
+    r: "Aplicamos isolamento rigoroso por conta no banco de dados (FORCE RLS), criptografia irreversível Bcrypt nas credenciais e ferramenta nativa para exportação integral dos registros em formato JSON.",
   },
   {
-    p: "Consigo importar meus clientes e produtos que hoje estão em planilha?",
-    r: "Sim. Nas abas de Clientes e Produtos & Serviços você importa arquivos CSV em lote, com conversão automática de valores em R$ e detecção de cadastros duplicados.",
+    p: "Consigo importar clientes e serviços que hoje estão em planilhas?",
+    r: "Sim. Tanto em Clientes quanto em Produtos & Serviços você importa arquivos CSV em lote, com leitura automática de valores monetários e verificação contra registros duplicados.",
   },
   {
-    p: "Quantos vendedores ou áreas de trabalho posso adicionar?",
-    r: "No Starter você conta com até 3 áreas de trabalho e 15 membros; no Pro até 10 áreas e 50 membros; e no Enterprise os limites são dimensionados sob medida.",
+    p: "Quantos vendedores e empresas diferentes posso gerenciar na mesma conta?",
+    r: "No plano Starter você opera até 3 áreas de trabalho e 15 membros; no Pro, até 10 áreas e 50 integrantes; e no Enterprise dimensionamos conforme a estrutura do seu grupo.",
   },
   {
-    p: "Como revogo o acesso quando um vendedor sai da equipe?",
-    r: "Em Configurações > Equipe & Convites você suspende ou remove o acesso em um clique, mantendo todo o histórico de propostas e clientes preservado na empresa.",
+    p: "Como revogo o acesso caso um colaborador deixe a equipe comercial?",
+    r: "Em Configurações > Equipe & Convites você suspende ou exclui a permissão em um clique, preservando intactos todos os clientes e propostas atendidos anteriormente.",
   },
   {
-    p: "Como funcionam os recursos de Inteligência Artificial?",
-    r: "A IA auxilia em três frentes: redação persuasiva de apresentação e escopo no editor, extração automática da paleta de cores do seu logotipo e diagnóstico comercial na aba de Insights.",
+    p: "Em quais tarefas a Inteligência Artificial auxilia no dia a dia?",
+    r: "A IA atua em três etapas práticas: redação sob medida da apresentação e solução dentro do editor, captura automática das cores predominantes da sua logo e leitura analítica de conversão na aba de Insights.",
   },
   {
-    p: "Tem integração direta com WhatsApp?",
-    r: "Sim. Toda proposta gera automaticamente uma mensagem executiva formatada com resumo de valores, validade e link interativo pronta para disparo em um clique no WhatsApp do cliente.",
+    p: "Como funciona o envio integrado pelo WhatsApp?",
+    r: "Ao concluir o orçamento, o sistema monta automaticamente uma mensagem cordial contendo o resumo financeiro, prazo de validade e link interativo, pronta para disparo direto na conversa com o cliente.",
   },
   {
-    p: "Existe desconto na contratação anual?",
-    r: "Sim. Optando pelo ciclo anual você economiza 20% em relação à mensalidade avulsa em qualquer plano pago.",
+    p: "Qual é a economia ao optar pelo ciclo anual?",
+    r: "Na modalidade anual você garante 20% de desconto em relação ao valor mensal avulso em qualquer plano profissional.",
   },
   {
-    p: "Posso cancelar ou mudar de plano quando quiser?",
-    r: "Sim, sem fidelidade forçada nem multa no plano mensal. E você pode exportar 100% dos seus dados estruturados quando desejar.",
+    p: "Posso alterar de categoria ou cancelar a assinatura quando desejar?",
+    r: "Sim. Não há multa rescisória nem fidelidade nos planos mensais, e você mantém livre acesso à portabilidade completa das suas informações.",
   },
 ];
 
 const MARQUEE_FRASES = [
-  "VENDER FICOU MAIS FÁCIL",
-  "RASTREIO PÓS-ENVIO",
-  "PIPELINE EM TEMPO REAL",
-  "ACEITE COM HASH SHA-256",
-  "COMPLIANCE LGPD NATIVO",
-  "HOSPEDADO EM SÃO PAULO",
-  "MULTI-EMPRESA ISOLADO",
+  "RASTREAMENTO DE LEITURA AO VIVO",
+  "FUNIL KANBAN DE 6 ETAPAS",
+  "ACEITE ELETRÔNICO SHA-256",
+  "MULTI-EMPRESA INDEPENDENTE",
+  "REDAÇÃO COMERCIAL COM IA",
+  "ALÇADA DE APROVAÇÃO INTERNA",
+  "CONFORMIDADE LGPD NATIVA",
 ];
 
 type DocLegal = "termos" | "privacidade" | "reembolso" | null;
@@ -320,12 +321,12 @@ export function Landing({ logado, onIrParaApp }: Props) {
           >
             {[
               ["inicio", "Início"],
-              ["tracking", "Tracking"],
+              ["tracking", "Rastreamento"],
               ["pipeline", "Pipeline"],
               ["criacao", "Criação"],
-              ["compliance", "Compliance"],
-              ["precos", "Preços"],
-              ["faq", "FAQ"],
+              ["compliance", "Segurança"],
+              ["precos", "Planos"],
+              ["faq", "Dúvidas"],
             ].map(([id, rotulo]) => {
               const ativo = secaoAtiva === id;
               return (
@@ -395,12 +396,12 @@ export function Landing({ logado, onIrParaApp }: Props) {
           <div className="border-t border-slate-200 bg-white px-4 py-4 sm:hidden">
             <div className="flex flex-col space-y-3 text-sm font-medium text-slate-700">
               {[
-                ["#tracking", "Tracking"],
+                ["#tracking", "Rastreamento"],
                 ["#pipeline", "Pipeline"],
                 ["#criacao", "Criação & IA"],
-                ["#compliance", "Compliance"],
-                ["#precos", "Preços"],
-                ["#faq", "FAQ"],
+                ["#compliance", "Segurança & LGPD"],
+                ["#precos", "Planos"],
+                ["#faq", "Dúvidas Frequentes"],
               ].map(([href, rot]) => (
                 <a key={href} href={href} onClick={() => setMenuMobile(false)}>
                   {rot}
@@ -451,15 +452,15 @@ export function Landing({ logado, onIrParaApp }: Props) {
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-sky-100 text-[#0284c7]">
                   <Zap size={12} />
                 </span>
-                <span>Vender ficou mais previsível</span>
+                <span>Previsibilidade comercial de ponta a ponta</span>
               </div>
 
-              <h1 className="mt-6 text-[clamp(2.45rem,5.8vw,4.55rem)] font-extrabold leading-[1.06] tracking-[-0.035em] text-slate-950">
+              <h1 className="mt-6 text-[clamp(2.35rem,5.5vw,4.45rem)] font-extrabold leading-[1.07] tracking-[-0.035em] text-slate-950">
                 <span className="block">
-                  Fique sabendo <span className="text-[#0284c7]">de tudo.</span>
+                  Saiba tudo <span className="text-[#0284c7]">após o envio.</span>
                 </span>
-                <span className="mt-1 block">
-                  Ligue na{" "}
+                <span className="mt-1 block min-h-[1.15em]">
+                  Aborde{" "}
                   <span className="text-[#0ea5e9]">
                     {subTexto}
                     <span className="pf-cursor" aria-hidden="true" />
@@ -468,9 +469,8 @@ export function Landing({ logado, onIrParaApp }: Props) {
               </h1>
 
               <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
-                A plataforma onde equipes e empresas criam, enviam e fecham propostas sabendo
-                exatamente o que o cliente leu. Rastreamento ao vivo, pipeline e assinatura
-                eletrônica com validade jurídica.
+                Crie propostas com a identidade de cada empresa, descubra exatamente o que o
+                decisor leu e formalize o fechamento com assinatura eletrônica auditável.
               </p>
 
               {/* CTA Pair */}
@@ -480,7 +480,7 @@ export function Landing({ logado, onIrParaApp }: Props) {
                   onClick={() => onIrParaApp(logado ? "entrar" : "criar")}
                   className="inline-flex h-12 items-center gap-2 rounded-full bg-[#0284c7] px-7 text-base font-semibold text-white shadow-[0_14px_32px_-8px_rgba(2,132,199,0.5)] transition-opacity duration-150 hover:opacity-90"
                 >
-                  <span>{logado ? "Abrir meu painel" : "Testar grátis"}</span>
+                  <span>{logado ? "Abrir meu painel" : "Começar teste grátis"}</span>
                   <ArrowUpRight size={18} />
                 </button>
 
@@ -489,7 +489,7 @@ export function Landing({ logado, onIrParaApp }: Props) {
                   onClick={irParaPlanos}
                   className="inline-flex h-12 items-center gap-2 rounded-full border border-slate-200 bg-white px-7 text-base font-semibold text-slate-900 shadow-sm transition-colors duration-150 hover:border-slate-300 hover:bg-slate-50"
                 >
-                  <span>Conheça os Planos</span>
+                  <span>Ver planos e limites</span>
                   <Crown size={17} className="text-amber-500" />
                 </button>
               </div>
@@ -497,9 +497,9 @@ export function Landing({ logado, onIrParaApp }: Props) {
               {/* 3 Reassurance Micro-Pills */}
               <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5 text-xs font-medium text-slate-600">
                 {[
-                  [ShieldCheck, "Não precisa de cartão de crédito"],
-                  [Clock, "Teste por 14 dias"],
-                  [Sparkles, "Todos os recursos liberados"],
+                  [ShieldCheck, "Sem cartão de crédito"],
+                  [Clock, "14 dias de avaliação completa"],
+                  [Sparkles, "Multi-empresa nativo"],
                 ].map(([Icone, texto]: any) => (
                   <span
                     key={texto}
@@ -536,17 +536,17 @@ export function Landing({ logado, onIrParaApp }: Props) {
               </h2>
 
               <p className="mt-5 text-base leading-relaxed text-slate-600">
-                Chega de mandar PDF no WhatsApp e ficar esperando no escuro. Você descobre quanto
-                tempo o cliente passou no bloco de investimento, de qual aparelho abriu e aborda no
-                momento exato da decisão.
+                Pare de enviar anexos estáticos no WhatsApp e esperar resposta às cegas. Acompanhe
+                quanto tempo o decisor dedicou à tabela de investimento, identifique o dispositivo
+                utilizado e faça contato no auge do interesse.
               </p>
 
               <ul className="mt-8 space-y-4">
                 {[
-                  [Play, "Replay interativo da leitura do cliente"],
-                  [TrendingUp, "Engajamento por seção: onde a atenção parou"],
-                  [MapPin, "De onde, quando e em qual dispositivo abriu"],
-                  [Bell, "Alerta imediato no instante em que reabre"],
+                  [Play, "Simulação fiel da jornada de leitura"],
+                  [TrendingUp, "Tempo de permanência em cada bloco"],
+                  [MapPin, "Origem, horário e aparelho de cada visita"],
+                  [Bell, "Notificação instantânea a cada reabertura"],
                 ].map(([Icone, texto]: any) => (
                   <li key={texto} className="flex items-center gap-3.5">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-50 text-[#0284c7]">
@@ -565,11 +565,11 @@ export function Landing({ logado, onIrParaApp }: Props) {
                   onClick={() => onIrParaApp(logado ? "entrar" : "criar")}
                   className="inline-flex h-12 items-center gap-2 rounded-full bg-[#0284c7] px-7 text-sm font-semibold text-white shadow-[0_12px_28px_-8px_rgba(2,132,199,0.45)] transition-opacity duration-150 hover:opacity-90"
                 >
-                  <span>Testar grátis por 14 dias</span>
+                  <span>Rastrear minha primeira proposta</span>
                   <ArrowUpRight size={16} />
                 </button>
                 <p className="mt-2.5 flex items-center gap-1.5 text-xs text-slate-500">
-                  <CreditCard size={13} /> Sem cartão de crédito · cancele quando quiser
+                  <CreditCard size={13} /> Ativação imediata · cancele quando desejar
                 </p>
               </div>
             </div>
@@ -602,21 +602,21 @@ export function Landing({ logado, onIrParaApp }: Props) {
               {[
                 {
                   Icone: Zap,
-                  titulo: "Crie em minutos, com a sua cara",
+                  titulo: "Elabore em minutos com padrão executivo",
                   texto:
-                    "Modelos prontos da empresa, catálogo com cálculo automático de descontos e recorrência mensal, extração de cores da logo por IA e documento A4 ao vivo.",
+                    "Modelos reutilizáveis, catálogo com cálculo automático de descontos e mensalidades recorrentes, paleta extraída da logo por IA e visualização A4 instantânea.",
                 },
                 {
                   Icone: Columns3,
-                  titulo: "Gerencie sem perder ninguém de vista",
+                  titulo: "Coordene negociações sem perder o timing",
                   texto:
-                    "Pipeline Kanban de 6 etapas, alçada de aprovação interna antes do envio para descontos elevados e visão consolidada por empresa ou vendedor.",
+                    "Quadro Kanban de 6 colunas, alçada interna para validar descontos especiais antes do envio e separação limpa por unidade de negócio ou representante.",
                 },
                 {
                   Icone: ShieldCheck,
-                  titulo: "Feche com peso jurídico real",
+                  titulo: "Formalize o aceite digital sem burocracia",
                   texto:
-                    "Assinatura eletrônica com Hash SHA-256 gravado na aprovação, trilha completa de auditoria, conformidade LGPD nativa e servidores em São Paulo.",
+                    "O cliente aprova pelo link exclusivo sem precisar criar senha, gerando comprovante criptográfico SHA-256 e registro auditável do acordo comercial.",
                 },
               ].map(({ Icone, titulo, texto }, idx) => (
                 <div key={titulo} className="flex flex-col items-center">
@@ -720,11 +720,12 @@ export function Landing({ logado, onIrParaApp }: Props) {
                 <Zap size={13} /> DA IDENTIDADE AO ACEITE
               </span>
               <h2 className="mt-4 text-3xl font-extrabold leading-[1.08] tracking-[-0.03em] text-slate-950 sm:text-5xl">
-                Proposta com cara de marca. Pronta antes do café esfriar.
+                Proposta com presença de grande marca. Pronta antes do café esfriar.
               </h2>
               <p className="mt-4 text-base text-slate-600">
-                Branding aplicado em todas as páginas, modelos prontos, catálogo CSV e IA para
-                rascunhar. O comercial para de brigar com formatação e foca no fechamento.
+                Identidade visual em todas as páginas, biblioteca de modelos, catálogo via planilha
+                e redator com IA. Sua equipe deixa de perder horas formatando arquivos e concentra
+                energia no fechamento.
               </p>
             </div>
 
@@ -745,11 +746,11 @@ export function Landing({ logado, onIrParaApp }: Props) {
                 <ShieldCheck size={13} /> ACEITE COM PROVA JURÍDICA
               </span>
               <h2 className="mt-4 text-3xl font-extrabold leading-[1.08] tracking-[-0.03em] text-slate-950 sm:text-5xl">
-                Sua proposta com peso jurídico real.
+                Validade jurídica real em cada aprovação eletrônica.
               </h2>
               <p className="mt-4 text-base text-slate-600">
-                Troque o informal "ok, fechado" perdido no chat por um comprovante criptográfico
-                imutável do escopo, valores e condições aceitas.
+                Substitua o informal "de acordo" solto em conversas por uma evidência criptográfica
+                imutável do escopo, valores e condições aprovadas.
               </p>
             </div>
 
@@ -813,11 +814,11 @@ export function Landing({ logado, onIrParaApp }: Props) {
                 <Rocket size={13} /> COMECE A FECHAR MAIS HOJE
               </span>
               <h2 className="mt-4 text-3xl font-extrabold leading-[1.08] tracking-[-0.03em] text-slate-950 sm:text-5xl">
-                Free pra sempre. Pro pra fechar mais.
+                Comece sem custo. Escale conforme fechar mais.
               </h2>
               <p className="mt-4 text-base text-slate-600">
-                O plano certo para cada momento do seu time. Comece grátis e evolua quando quiser,
-                sem multa nem letra miúda.
+                A estrutura ideal para cada estágio da sua operação comercial, com upgrade livre e
+                sem letras miúdas.
               </p>
 
               {/* Dual Segmented Pill Controls */}
@@ -1004,7 +1005,7 @@ export function Landing({ logado, onIrParaApp }: Props) {
                 <HelpCircle size={13} /> PERGUNTAS FREQUENTES
               </span>
               <h2 className="mt-4 text-3xl font-extrabold leading-[1.08] tracking-[-0.03em] text-slate-950 sm:text-5xl">
-                Pra cada dúvida, uma resposta direta.
+                Para cada dúvida, uma resposta clara e direta.
               </h2>
               <p className="mt-3 text-sm text-slate-500">
                 Quer testar na prática antes de decidir?{" "}
@@ -1082,11 +1083,11 @@ export function Landing({ logado, onIrParaApp }: Props) {
 
         <div className="relative mx-auto max-w-4xl px-4 text-center sm:px-6 lg:px-8">
           <h2 className="text-[clamp(2.35rem,5.8vw,4.5rem)] font-extrabold leading-[1.05] tracking-[-0.035em] text-slate-950">
-            Pronto pra fechar mais?
+            Pronto para fechar mais contratos?
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-base text-slate-600 sm:text-lg">
-            Tudo num só lugar para você apresentar melhor e abordar na hora certa. Sem cartão de
-            crédito, sem amarra e sem mandar proposta no escuro.
+            Reúna padronização visual, leitura rastreada e aceite eletrônico em uma única operação
+            comercial. Crie sua conta gratuita em menos de um minuto.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
@@ -1095,7 +1096,7 @@ export function Landing({ logado, onIrParaApp }: Props) {
               onClick={() => onIrParaApp(logado ? "entrar" : "criar")}
               className="inline-flex h-12 items-center gap-2 rounded-full bg-[#0284c7] px-8 text-base font-semibold text-white shadow-[0_14px_30px_-8px_rgba(2,132,199,0.5)] transition-opacity duration-150 hover:opacity-90"
             >
-              <span>{logado ? "Abrir meu painel" : "Testar grátis"}</span>
+              <span>{logado ? "Abrir meu painel" : "Criar conta gratuita"}</span>
               <ArrowUpRight size={18} />
             </button>
             <button
@@ -1103,7 +1104,7 @@ export function Landing({ logado, onIrParaApp }: Props) {
               onClick={irParaPlanos}
               className="inline-flex h-12 items-center gap-2 rounded-full border border-slate-200 bg-white px-7 text-base font-semibold text-slate-900 shadow-sm transition-colors duration-150 hover:bg-slate-50"
             >
-              <span>Conheça os Planos</span>
+              <span>Comparar planos</span>
               <Crown size={17} className="text-amber-500" />
             </button>
           </div>
@@ -1137,7 +1138,7 @@ export function Landing({ logado, onIrParaApp }: Props) {
           <div className="mt-8 flex flex-col items-center justify-center gap-3">
             <LogoPropostaFlow variante="horizontal" fundo="claro" className="h-9 w-auto" />
             <p className="text-xs text-slate-500">
-              © {new Date().getFullYear()} PropostaFlow · Feito e hospedado no Brasil (São Paulo)
+              © {new Date().getFullYear()} PropostaFlow · Todos os direitos reservados
             </p>
           </div>
         </div>
@@ -1172,8 +1173,8 @@ export function Landing({ logado, onIrParaApp }: Props) {
             </div>
             <div className="space-y-3 p-4 text-xs text-slate-600">
               <p className="leading-relaxed">
-                Teste todos os recursos Pro por <strong>14 dias sem cartão</strong> ou acesse sua
-                conta existente.
+                Experimente todos os recursos profissionais por <strong>14 dias</strong> ou acesse
+                sua área de trabalho.
               </p>
               <button
                 type="button"
