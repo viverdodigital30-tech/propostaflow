@@ -164,7 +164,7 @@ export function OnboardingModal({ aberto, emailUsuario, onConcluir, onPular }: P
                       </span>
                       <div className="flex h-10 items-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50 text-sm">
                         <span className="border-r border-slate-200 px-3 text-xs text-slate-500">
-                          propostaflow.com.br/
+                          propostasflow.com.br/
                         </span>
                         <input
                           type="text"

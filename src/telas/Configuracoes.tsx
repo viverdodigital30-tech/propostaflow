@@ -1489,7 +1489,7 @@ export function Configuracoes({
                     type="button"
                     onClick={() =>
                       notificarSucesso(
-                        `Domínio "${dominioCustom}" pré-reservado. Aponte o CNAME para cname.propostaflow.com.br.`,
+                        `Domínio "${dominioCustom}" pré-reservado. Aponte o CNAME para cname.propostasflow.com.br.`,
                       )
                     }
                     className="h-9 rounded-md bg-[var(--accent)] px-4 font-semibold text-[var(--on-accent)] hover:opacity-90"

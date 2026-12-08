@@ -79,7 +79,7 @@ export function HeroDashboardStage({ onCta }: { onCta: () => void }) {
           </div>
           <div className="flex h-6 items-center gap-1.5 rounded-md border border-slate-200/80 bg-white px-3 text-[11px] text-slate-500">
             <Lock size={10} className="text-emerald-600" />
-            <span>https://propostaflow.com.br/app/dashboard</span>
+            <span>https://propostasflow.com.br/app/dashboard</span>
           </div>
           <div className="w-10" />
         </div>
@@ -461,7 +461,7 @@ export function InsightsSessaoMockup() {
         </div>
         <span className="flex items-center gap-1 rounded border border-slate-200/80 bg-white px-2.5 py-0.5 text-[10px]">
           <Lock size={9} className="text-emerald-600" />
-          https://propostaflow.com.br/proposta/2847/insights
+          https://propostasflow.com.br/proposta/2847/insights
         </span>
         <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-[#0284c7]">
           Plano: Pro

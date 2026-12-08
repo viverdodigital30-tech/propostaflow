@@ -8,12 +8,12 @@ const corsHeaders = {
 };
 
 function gerarCodigo6DigitosCriptografico(): string {
-  const limiteSemVies = 4294000000; // múltiplo exato de 1.000.000
+  const limiteSemVies = 4294000000;
   const buf = new Uint32Array(1);
   while (true) {
     crypto.getRandomValues(buf);
     if (buf[0] < limiteSemVies) {
-      const n = buf[0] % 900000 + 100000;
+      const n = (buf[0] % 900000) + 100000;
       return String(n);
     }
   }
@@ -25,6 +25,24 @@ function escapeHtml(s: string): string {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+async function dispararResend(
+  apiKey: string,
+  from: string,
+  to: string,
+  subject: string,
+  html: string,
+  text: string,
+) {
+  return fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ from, to: [to], subject, html, text }),
+  });
 }
 
 Deno.serve(async (req: Request) => {
@@ -87,7 +105,6 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // Ação padrão: "enviar"
     const resendApiKey = Deno.env.get("RESEND_API_KEY")?.trim();
     if (!resendApiKey) {
       return new Response(
@@ -120,10 +137,12 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const remetente =
+    const remetentePrincipal =
       Deno.env.get("RESEND_FROM_EMAIL")?.trim() ||
-      "PropostaFlow Seguranca <onboarding@resend.dev>";
+      "PropostaFlow <nao-responda@propostasflow.com.br>";
     const nomeUsuario = escapeHtml(String(user.user_metadata?.nome || user.email.split("@")[0]));
+    const assunto = `${codigo} é seu código de verificação PropostaFlow`;
+    const textoPuro = `Olá, ${nomeUsuario}. Seu código de verificação PropostaFlow é: ${codigo}. Válido por 10 minutos.`;
 
     const html = `
       <div style="font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #f4f5f7; padding: 32px 16px;">
@@ -143,34 +162,44 @@ Deno.serve(async (req: Request) => {
               • Este código expira em <strong>10 minutos</strong> e é de uso único.
             </p>
             <p style="margin: 0; font-size: 12px; color: #71717a;">
-              • Se você não solicitou este cadastro, basta ignorar este e-mail. Nenhum acesso será liberado sem este código.
+              • Enviado oficialmente por <strong>propostasflow.com.br</strong>. Se você não solicitou este cadastro, ignore esta mensagem.
             </p>
           </div>
         </div>
       </div>
     `;
 
-    const resendResp = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${resendApiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: remetente,
-        to: [user.email],
-        subject: `${codigo} é seu código de verificação PropostaFlow`,
-        html,
-        text: `Olá, ${nomeUsuario}. Seu código de verificação PropostaFlow é: ${codigo}. Válido por 10 minutos.`,
-      }),
-    });
+    let resendResp = await dispararResend(
+      resendApiKey,
+      remetentePrincipal,
+      user.email,
+      assunto,
+      html,
+      textoPuro,
+    );
+
+    if (!resendResp.ok && !Deno.env.get("RESEND_FROM_EMAIL")) {
+      const errTentativa = await resendResp.clone().json().catch(() => ({}));
+      const msgTentativa = String(errTentativa?.message || "");
+      if (msgTentativa.toLowerCase().includes("not verified")) {
+        resendResp = await dispararResend(
+          resendApiKey,
+          "PropostaFlow <onboarding@resend.dev>",
+          user.email,
+          assunto,
+          html,
+          textoPuro,
+        );
+      }
+    }
 
     if (!resendResp.ok) {
       const errJson = await resendResp.json().catch(() => ({}));
       const detalhe = String(errJson?.message || "");
-      const msgAmigavel = detalhe.includes("testing emails") || detalhe.includes("verify a domain")
-        ? "No plano gratuito sem domínio verificado no Resend, defina um domínio próprio em resend.com/domains e configure RESEND_FROM_EMAIL (ex.: nao-responda@seudominio.com.br)."
-        : detalhe || "Falha ao enviar o e-mail pelo Resend.";
+      const msgAmigavel =
+        detalhe.includes("testing emails") || detalhe.includes("verify a domain")
+          ? "Conclua a verificação DNS do domínio propostasflow.com.br em resend.com/domains para disparar códigos para qualquer e-mail."
+          : detalhe || "Falha ao enviar o e-mail pelo Resend.";
       return new Response(
         JSON.stringify({ ok: false, erro: msgAmigavel }),
         { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
