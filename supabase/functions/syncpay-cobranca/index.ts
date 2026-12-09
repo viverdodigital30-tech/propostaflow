@@ -104,7 +104,7 @@ async function gerarQrSvgDataUrl(pixCode: string): Promise<string> {
       width: 240,
       color: { dark: "#09090b", light: "#ffffff" },
     });
-    return `data:image/svg+xml;base64,${btoa(svg)}`;
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   } catch {
     return "";
   }
@@ -358,7 +358,7 @@ Deno.serve(async (req: Request) => {
             syncpay_identifier: identifier || null,
             syncpay_pix_code: pixCode,
             syncpay_pix_qr: pixQr,
-            ultima_fatura_url: null,
+            ultima_fatura_url: "",
             atualizado_em: new Date().toISOString(),
           },
           { onConflict: "owner_id" },
