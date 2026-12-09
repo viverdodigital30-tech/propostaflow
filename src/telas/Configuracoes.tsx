@@ -6,6 +6,7 @@ import {
   CreditCard,
   Crown,
   Download,
+  ExternalLink,
   Globe,
   KeyRound,
   Layers,
@@ -13,6 +14,7 @@ import {
   MapPin,
   Palette,
   Plus,
+  RefreshCw,
   Shield,
   Sparkles,
   Trash2,
@@ -29,12 +31,24 @@ import { extrairCoresDaLogo } from "../lib/extrairCores";
 import { gerarSlug, nomeDoSegmento, SEGMENTOS } from "../lib/empresas";
 import { CORES_MARCA, hexValido, TEMAS } from "../lib/temas";
 import { brl, totalFinal } from "../lib/util";
+import {
+  cancelarAssinaturaAsaas,
+  cotasDaAssinatura,
+  criarAssinaturaAsaas,
+  formatarCpfCnpj,
+  PRECOS_PLANOS,
+  rotuloPlanoTopbar,
+  sincronizarAssinaturaAsaas,
+} from "../lib/assinatura";
 import type {
   ArtigoMarca,
+  AssinaturaConta,
+  CicloAssinatura,
   Cliente,
   Empresa,
   EstiloCardMarca,
   EstiloFonte,
+  FormaPagamentoAsaas,
   LogAtividade,
   MembroEquipe,
   ModeloEmpresa,
@@ -73,9 +87,12 @@ type Props = {
   logs: LogAtividade[];
   membros: MembroEquipe[];
   perfil: PerfilConta;
+  assinatura: AssinaturaConta;
+  contaCriadaEm?: string;
   usuarioEmail?: string | null;
   modoNuvem: boolean;
   onSalvarPerfil: (dados: Partial<PerfilConta>) => Promise<void>;
+  onAtualizarAssinatura: (assinatura: AssinaturaConta) => void;
   onPreviewEmpresa: (empresa: Empresa) => void;
   onSalvarEmpresa: (id: string, dados: Partial<Empresa>) => Promise<void>;
   onAplicarIdentidadePropostas: (empresa: Empresa) => Promise<number>;
@@ -140,9 +157,12 @@ export function Configuracoes({
   logs,
   membros,
   perfil,
+  assinatura,
+  contaCriadaEm,
   usuarioEmail,
   modoNuvem,
   onSalvarPerfil,
+  onAtualizarAssinatura,
   onPreviewEmpresa,
   onSalvarEmpresa,
   onAplicarIdentidadePropostas,
@@ -193,6 +213,20 @@ export function Configuracoes({
   // White Label & Plano
   const [dominioCustom, setDominioCustom] = useState(`propostas.${empresa.slug}.com.br`);
   const [codigoPromo, setCodigoPromo] = useState(perfil.codigoResgatado || "");
+  const [cicloSelecionado, setCicloSelecionado] = useState<CicloAssinatura>(
+    assinatura.ciclo || "anual",
+  );
+  const [modalCheckoutPlano, setModalCheckoutPlano] = useState<"starter" | "pro" | null>(null);
+  const [nomePagador, setNomePagador] = useState(
+    perfil.nomeExibicao || empresa.nome || "",
+  );
+  const [cpfCnpjPagador, setCpfCnpjPagador] = useState(
+    formatarCpfCnpj(assinatura.cpfCnpj || empresa.documento || ""),
+  );
+  const [formaPagamento, setFormaPagamento] = useState<FormaPagamentoAsaas>("PIX");
+  const [processandoCobranca, setProcessandoCobranca] = useState(false);
+  const [sincronizandoFatura, setSincronizandoFatura] = useState(false);
+  const [confirmandoCancelamento, setConfirmandoCancelamento] = useState(false);
 
   useEffect(() => {
     setEmpForm(empresa);
@@ -505,6 +539,87 @@ export function Configuracoes({
     await onSalvarPerfil({ codigoResgatado: codigoPromo.trim().toUpperCase() });
     notificarSucesso(`Código "${codigoPromo.trim().toUpperCase()}" vinculado à conta.`);
   };
+
+  const abrirCheckoutPlano = (plano: "starter" | "pro") => {
+    setErro("");
+    setNomePagador(perfil.nomeExibicao || empresa.nome || "");
+    setCpfCnpjPagador(formatarCpfCnpj(assinatura.cpfCnpj || empresa.documento || ""));
+    setModalCheckoutPlano(plano);
+  };
+
+  const confirmarAssinaturaAsaas = async (ev: React.FormEvent) => {
+    ev.preventDefault();
+    if (!modalCheckoutPlano) return;
+    if (!modoNuvem) {
+      setErro("Conecte sua conta na nuvem para emitir assinaturas via Asaas.");
+      return;
+    }
+    setErro("");
+    setProcessandoCobranca(true);
+    try {
+      const res = await criarAssinaturaAsaas({
+        plano: modalCheckoutPlano,
+        ciclo: cicloSelecionado,
+        cpfCnpj: cpfCnpjPagador,
+        nome: nomePagador,
+        formaPagamento,
+        contaCriadaEm,
+      });
+      if (!res.ok || !res.assinatura) {
+        setErro(res.erro || "Não foi possível gerar a cobrança no Asaas.");
+        return;
+      }
+      onAtualizarAssinatura(res.assinatura);
+      setModalCheckoutPlano(null);
+      notificarSucesso(
+        "Cobrança gerada com sucesso no Asaas! Conclua o pagamento na fatura para ativação automática.",
+      );
+      if (res.faturaUrl) {
+        window.open(res.faturaUrl, "_blank", "noopener,noreferrer");
+      }
+    } finally {
+      setProcessandoCobranca(false);
+    }
+  };
+
+  const verificarPagamentoAsaas = async () => {
+    setErro("");
+    setSincronizandoFatura(true);
+    try {
+      const res = await sincronizarAssinaturaAsaas(contaCriadaEm);
+      if (!res.ok || !res.assinatura) {
+        setErro(res.erro || "Não foi possível consultar o status da cobrança.");
+        return;
+      }
+      onAtualizarAssinatura(res.assinatura);
+      if (res.pago || res.assinatura.status === "ativa") {
+        notificarSucesso("Pagamento confirmado! Seu plano e todas as cotas já estão ativos.");
+      } else {
+        notificarSucesso("Fatura consultada: o Asaas ainda aguarda a compensação do pagamento.");
+      }
+    } finally {
+      setSincronizandoFatura(false);
+    }
+  };
+
+  const executarCancelamentoAssinatura = async () => {
+    setErro("");
+    setProcessandoCobranca(true);
+    try {
+      const res = await cancelarAssinaturaAsaas(contaCriadaEm);
+      if (!res.ok || !res.assinatura) {
+        setErro(res.erro || "Não foi possível cancelar a assinatura agora.");
+        return;
+      }
+      onAtualizarAssinatura(res.assinatura);
+      setConfirmandoCancelamento(false);
+      notificarSucesso("Assinatura recorrente cancelada. Sua conta permanece no Plano Grátis.");
+    } finally {
+      setProcessandoCobranca(false);
+    }
+  };
+
+  const cotasAtuais = cotasDaAssinatura(assinatura);
 
   const membrosFiltrados = membros.filter((m) => {
     if (filtroPapel !== "todos" && m.papel !== filtroPapel) return false;
@@ -1709,16 +1824,38 @@ export function Configuracoes({
           {subAba === "plano" && (
             <div className="space-y-5">
               <section className="rounded-xl border border-[var(--border-soft)] bg-[var(--paper)] p-5 sm:p-6">
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-600">
-                      <Crown size={12} /> Plano Pro Ativo
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                        assinatura.status === "atrasada"
+                          ? "bg-rose-500/15 text-rose-600"
+                          : assinatura.status === "pendente"
+                            ? "bg-amber-500/15 text-amber-600"
+                            : assinatura.plano === "pro" || assinatura.plano === "enterprise"
+                              ? "bg-amber-500/15 text-amber-600"
+                              : assinatura.plano === "starter"
+                                ? "bg-sky-500/15 text-sky-600"
+                                : "bg-[var(--paper-2)] text-[var(--ink-dim)]"
+                      }`}
+                    >
+                      <Crown size={12} /> {rotuloPlanoTopbar(assinatura)}
                     </span>
                     <h2 className="mt-2 text-lg font-semibold text-[var(--ink)]">
-                      Todos os recursos profissionais liberados
+                      Plano {cotasAtuais.nome} · {cotasAtuais.descricao}
                     </h2>
-                    <p className="text-xs text-[var(--ink-dim)]">
-                      Links públicos com aceite SHA-256, IA comercial, múltiplos workspaces e importação CSV.
+                    <p className="mt-0.5 text-xs text-[var(--ink-dim)] tabular-nums">
+                      {assinatura.status === "ativa" && assinatura.valor > 0
+                        ? `Ciclo ${assinatura.ciclo} (${brl(assinatura.valor)})${
+                            assinatura.proximoVencimento
+                              ? ` · Próxima renovação: ${assinatura.proximoVencimento.split("-").reverse().join("/")}`
+                              : ""
+                          }`
+                        : assinatura.status === "pendente"
+                          ? `Cobrança Asaas gerada (${brl(assinatura.valor)}) · Conclua o pagamento para ativação imediata.`
+                          : assinatura.status === "trial" && (assinatura.diasRestantesTrial ?? 0) > 0
+                            ? `Você está no período de avaliação gratuita com cotas Pro liberadas (${assinatura.diasRestantesTrial} dias restantes).`
+                            : "Links públicos com aceite SHA-256, IA comercial, múltiplos workspaces e importação CSV."}
                     </p>
                   </div>
                   {perfil.codigoResgatado && (
@@ -1728,27 +1865,103 @@ export function Configuracoes({
                   )}
                 </div>
 
+                {(assinatura.ultimaFaturaUrl || assinatura.asaasSubscriptionId) && (
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border-soft)] bg-[var(--sidebar-bg)] p-3.5 text-xs">
+                    <div>
+                      <p className="font-semibold text-[var(--ink)]">
+                        {assinatura.status === "pendente" || assinatura.status === "atrasada"
+                          ? "Fatura Asaas aguardando pagamento"
+                          : "Gestão da assinatura recorrente Asaas"}
+                      </p>
+                      <p className="text-[var(--ink-dim)]">
+                        Pague por PIX (ativação automática em segundos), Cartão de Crédito ou Boleto Bancário.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {assinatura.ultimaFaturaUrl && (
+                        <a
+                          href={assinatura.ultimaFaturaUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--on-accent)] transition-opacity duration-150 hover:opacity-90"
+                        >
+                          <ExternalLink size={13} />
+                          <span>Abrir fatura Asaas</span>
+                        </a>
+                      )}
+                      {assinatura.asaasSubscriptionId && (
+                        <button
+                          type="button"
+                          disabled={sincronizandoFatura}
+                          onClick={() => void verificarPagamentoAsaas()}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--paper)] px-3 text-xs font-semibold text-[var(--ink)] transition-colors duration-150 hover:bg-[var(--paper-2)] disabled:opacity-60"
+                        >
+                          <RefreshCw
+                            size={12}
+                            className={sincronizandoFatura ? "animate-spin" : ""}
+                          />
+                          <span>
+                            {sincronizandoFatura ? "Consultando..." : "Já paguei · Verificar"}
+                          </span>
+                        </button>
+                      )}
+                      {assinatura.asaasSubscriptionId && assinatura.status !== "cancelada" && (
+                        confirmandoCancelamento ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={processandoCobranca}
+                              onClick={() => void executarCancelamentoAssinatura()}
+                              className="h-8 rounded-md bg-rose-600 px-2.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
+                            >
+                              Confirmar cancelamento
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmandoCancelamento(false)}
+                              className="h-8 rounded-md px-2 text-xs text-[var(--ink-dim)] hover:text-[var(--ink)]"
+                            >
+                              Voltar
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmandoCancelamento(true)}
+                            className="h-8 rounded-md px-2.5 text-xs font-medium text-rose-600 hover:bg-rose-500/10"
+                          >
+                            Cancelar assinatura
+                          </button>
+                        )
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 <div className="mt-6 grid gap-3 sm:grid-cols-3">
                   {[
-                    ["Propostas nesta empresa", propostas.length, 500],
-                    ["Modelos próprios", modelos.length, 50],
-                    ["Produtos & Serviços", servicos.length, 500],
-                    ["Clientes cadastrados", clientes.length, 500],
-                    ["Áreas de trabalho", empresas.length, 10],
-                    ["Membros da equipe", membros.length + 1, 50],
+                    ["Propostas nesta empresa", propostas.length, cotasAtuais.propostas],
+                    ["Modelos próprios", modelos.length, cotasAtuais.modelos],
+                    ["Produtos & Serviços", servicos.length, cotasAtuais.catalogo],
+                    ["Clientes cadastrados", clientes.length, cotasAtuais.clientes],
+                    ["Áreas de trabalho", empresas.length, cotasAtuais.empresas],
+                    ["Membros da equipe", membros.length + 1, cotasAtuais.membros],
                     [
                       "Links públicos ativos",
                       propostas.filter((p) => Boolean(p.publicoAtivo)).length,
-                      500,
+                      cotasAtuais.propostas,
                     ],
                     [
                       "Aceites digitais SHA-256",
                       propostas.filter((p) => Boolean(p.aceitaEm)).length,
-                      500,
+                      cotasAtuais.propostas,
                     ],
-                    ["Créditos mensais de IA", 28, 30],
+                    ["Limite mensal de IA", 0, cotasAtuais.geracoesIa],
                   ].map(([rotulo, atual, max]) => {
-                    const pct = Math.min(100, Math.round((Number(atual) / Number(max)) * 100));
+                    const pct = Math.min(
+                      100,
+                      Math.round((Number(atual) / Math.max(1, Number(max))) * 100),
+                    );
                     return (
                       <div
                         key={String(rotulo)}
@@ -1757,18 +1970,142 @@ export function Configuracoes({
                         <div className="flex items-center justify-between">
                           <span className="truncate text-[var(--ink-dim)]">{rotulo}</span>
                           <span className="font-semibold text-[var(--ink)]">
-                            {atual}/{max}
+                            {rotulo === "Limite mensal de IA" ? `${max}/mês` : `${atual}/${max}`}
                           </span>
                         </div>
                         <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--paper-2)]">
                           <div
                             className="h-full rounded-full"
                             style={{
-                              width: `${Math.max(4, pct)}%`,
+                              width: `${rotulo === "Limite mensal de IA" ? 100 : Math.max(4, pct)}%`,
                               backgroundColor: pct >= 80 ? "#d97706" : "var(--accent)",
                             }}
                           />
                         </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+
+              <section className="rounded-xl border border-[var(--border-soft)] bg-[var(--paper)] p-5 sm:p-6">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h3 className="text-base font-semibold text-[var(--ink)]">
+                      Assinar ou alterar plano (PIX, Boleto ou Cartão)
+                    </h3>
+                    <p className="mt-0.5 text-xs text-[var(--ink-dim)]">
+                      Cobrança segura processada pelo Asaas com nota, lembrete e liberação automática via webhook.
+                    </p>
+                  </div>
+
+                  <div className="inline-flex self-start rounded-lg border border-[var(--border-soft)] bg-[var(--sidebar-bg)] p-1 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setCicloSelecionado("mensal")}
+                      className={`rounded-md px-3 py-1.5 font-medium transition-colors duration-150 ${
+                        cicloSelecionado === "mensal"
+                          ? "bg-[var(--paper)] font-semibold text-[var(--ink)] shadow-sm"
+                          : "text-[var(--ink-dim)] hover:text-[var(--ink)]"
+                      }`}
+                    >
+                      Mensal
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCicloSelecionado("anual")}
+                      className={`rounded-md px-3 py-1.5 font-medium transition-colors duration-150 ${
+                        cicloSelecionado === "anual"
+                          ? "bg-[var(--paper)] font-semibold text-[var(--ink)] shadow-sm"
+                          : "text-[var(--ink-dim)] hover:text-[var(--ink)]"
+                      }`}
+                    >
+                      Anual · -20%
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mt-5 grid gap-4 md:grid-cols-2">
+                  {(["starter", "pro"] as const).map((idPlano) => {
+                    const info = PRECOS_PLANOS[idPlano];
+                    const precoMensalExibido =
+                      cicloSelecionado === "anual" ? info.anualEquivalenteMensal : info.mensal;
+                    const planoJaAtivo =
+                      assinatura.status === "ativa" &&
+                      assinatura.plano === idPlano &&
+                      assinatura.ciclo === cicloSelecionado &&
+                      Boolean(assinatura.asaasSubscriptionId);
+
+                    return (
+                      <div
+                        key={idPlano}
+                        className={`flex flex-col justify-between rounded-xl border p-5 ${
+                          idPlano === "pro"
+                            ? "border-[var(--accent)] bg-[var(--sidebar-bg)]"
+                            : "border-[var(--border-soft)] bg-[var(--sidebar-bg)]"
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-semibold text-[var(--ink)]">
+                              Plano {info.nome}
+                            </span>
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                                idPlano === "pro"
+                                  ? "bg-amber-500/15 text-amber-600"
+                                  : "bg-[var(--paper-2)] text-[var(--ink-dim)]"
+                              }`}
+                            >
+                              {info.destaque}
+                            </span>
+                          </div>
+
+                          <div className="mt-3 flex items-baseline gap-1 tabular-nums">
+                            <span className="text-2xl font-bold text-[var(--ink)]">
+                              {brl(precoMensalExibido)}
+                            </span>
+                            <span className="text-xs text-[var(--ink-dim)]">/mês</span>
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-[var(--ink-dim)] tabular-nums">
+                            {cicloSelecionado === "anual"
+                              ? `Cobrado anualmente (${brl(info.anualTotal)}/ano)`
+                              : "Renovação mensal sem fidelidade"}
+                          </p>
+
+                          <ul className="mt-4 space-y-2 text-xs text-[var(--ink)]">
+                            {info.recursos.map((rec) => (
+                              <li key={rec} className="flex items-start gap-2">
+                                <Check
+                                  size={14}
+                                  className="mt-0.5 shrink-0"
+                                  style={{ color: "var(--accent-text)" }}
+                                />
+                                <span>{rec}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={planoJaAtivo}
+                          onClick={() => abrirCheckoutPlano(idPlano)}
+                          className={`mt-5 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-md px-4 text-xs font-semibold transition-opacity duration-150 ${
+                            planoJaAtivo
+                              ? "cursor-default border border-emerald-500/30 bg-emerald-500/10 text-emerald-600"
+                              : idPlano === "pro"
+                                ? "bg-[var(--accent)] text-[var(--on-accent)] hover:opacity-90"
+                                : "border border-[var(--border-strong)] bg-[var(--paper)] text-[var(--ink)] hover:opacity-90"
+                          }`}
+                        >
+                          <CreditCard size={13} />
+                          <span>
+                            {planoJaAtivo
+                              ? "Plano atual ativo"
+                              : `Assinar ${info.nome} (${cicloSelecionado})`}
+                          </span>
+                        </button>
                       </div>
                     );
                   })}
@@ -1875,6 +2212,149 @@ export function Configuracoes({
                 >
                   Enviar convite
                 </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {modalCheckoutPlano && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => !processandoCobranca && setModalCheckoutPlano(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--paper)] text-[var(--ink)] shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-[var(--border-soft)] px-5 py-4">
+              <div>
+                <h2 className="text-base font-semibold">
+                  Assinar Plano {PRECOS_PLANOS[modalCheckoutPlano].nome}
+                </h2>
+                <p className="text-xs text-[var(--ink-dim)] tabular-nums">
+                  {cicloSelecionado === "anual"
+                    ? `${brl(PRECOS_PLANOS[modalCheckoutPlano].anualTotal)}/ano (${brl(
+                        PRECOS_PLANOS[modalCheckoutPlano].anualEquivalenteMensal,
+                      )}/mês)`
+                    : `${brl(PRECOS_PLANOS[modalCheckoutPlano].mensal)}/mês`}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={processandoCobranca}
+                onClick={() => setModalCheckoutPlano(null)}
+                className="text-[var(--ink-dim)] hover:text-[var(--ink)]"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={confirmarAssinaturaAsaas} className="space-y-4 p-5 text-xs">
+              <div className="grid grid-cols-2 gap-2 rounded-lg border border-[var(--border-soft)] bg-[var(--sidebar-bg)] p-1">
+                <button
+                  type="button"
+                  onClick={() => setCicloSelecionado("mensal")}
+                  className={`rounded-md py-1.5 font-medium ${
+                    cicloSelecionado === "mensal"
+                      ? "bg-[var(--paper)] font-semibold text-[var(--ink)] shadow-sm"
+                      : "text-[var(--ink-dim)]"
+                  }`}
+                >
+                  Ciclo Mensal
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCicloSelecionado("anual")}
+                  className={`rounded-md py-1.5 font-medium ${
+                    cicloSelecionado === "anual"
+                      ? "bg-[var(--paper)] font-semibold text-[var(--ink)] shadow-sm"
+                      : "text-[var(--ink-dim)]"
+                  }`}
+                >
+                  Ciclo Anual (-20%)
+                </button>
+              </div>
+
+              <label className="block space-y-1">
+                <span className="font-medium text-[var(--ink-dim)]">Nome ou Razão Social</span>
+                <input
+                  type="text"
+                  required
+                  value={nomePagador}
+                  onChange={(e) => setNomePagador(e.target.value)}
+                  placeholder="Nome completo ou razão social"
+                  className="h-9 w-full rounded-md border border-[var(--border-soft)] bg-[var(--paper)] px-3 text-sm text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none"
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="font-medium text-[var(--ink-dim)]">
+                  CPF ou CNPJ para emissão da fatura
+                </span>
+                <input
+                  type="text"
+                  required
+                  value={cpfCnpjPagador}
+                  onChange={(e) => setCpfCnpjPagador(formatarCpfCnpj(e.target.value))}
+                  placeholder="000.000.000-00 ou 00.000.000/0001-00"
+                  className="h-9 w-full rounded-md border border-[var(--border-soft)] bg-[var(--paper)] px-3 text-sm text-[var(--ink)] tabular-nums focus:border-[var(--accent)] focus:outline-none"
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="font-medium text-[var(--ink-dim)]">Forma de pagamento preferida</span>
+                <select
+                  value={formaPagamento}
+                  onChange={(e) => setFormaPagamento(e.target.value as FormaPagamentoAsaas)}
+                  className="h-9 w-full rounded-md border border-[var(--border-soft)] bg-[var(--paper)] px-3 text-sm text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none"
+                >
+                  <option value="PIX">PIX (liberação imediata)</option>
+                  <option value="CREDIT_CARD">Cartão de Crédito</option>
+                  <option value="BOLETO">Boleto Bancário</option>
+                  <option value="UNDEFINED">Escolher na página da fatura Asaas</option>
+                </select>
+              </label>
+
+              {erro && (
+                <div className="rounded-md border border-rose-500/30 bg-rose-500/10 p-2.5 text-xs font-medium text-rose-600">
+                  {erro}
+                </div>
+              )}
+
+              <div className="flex items-center justify-between gap-2 border-t border-[var(--border-soft)] pt-4">
+                <span className="text-[11px] text-[var(--ink-dim)]">
+                  Ambiente seguro Asaas · TLS 1.3
+                </span>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={processandoCobranca}
+                    onClick={() => setModalCheckoutPlano(null)}
+                    className="h-9 rounded-md px-3 font-medium text-[var(--ink-dim)] hover:bg-[var(--paper-2)]"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={processandoCobranca}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[var(--accent)] px-4 font-semibold text-[var(--on-accent)] hover:opacity-90 disabled:opacity-60"
+                  >
+                    {processandoCobranca ? (
+                      <>
+                        <Loader2 size={14} className="animate-spin" />
+                        <span>Gerando fatura...</span>
+                      </>
+                    ) : (
+                      <>
+                        <ExternalLink size={14} />
+                        <span>Gerar fatura segura</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
             </form>
           </div>

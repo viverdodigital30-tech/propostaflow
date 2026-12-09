@@ -3,6 +3,7 @@ import { Check, CheckCircle2, FileDown, Loader2, ShieldCheck } from "lucide-reac
 import { format } from "date-fns";
 import type { Proposta } from "../lib/tipos";
 import { buscarPropostaPublica, registrarAceitePublico } from "../lib/propostaPublica";
+import { dispararNotificacaoProposta } from "../lib/assinatura";
 import { varsDoTema } from "../lib/temas";
 import { datasProposta, formatarResumoValor } from "../lib/util";
 import { AvatarEmpresa } from "../components/AvatarEmpresa";
@@ -41,6 +42,9 @@ export function PropostaPublica({ token }: Props) {
           setProposta(dados);
           setNome(dados.clienteNome || "");
           document.title = `${dados.titulo || "Proposta"} | ${dados.empresaNome || "PropostaFlow"}`;
+          if (dados.status !== "aceita") {
+            void dispararNotificacaoProposta({ evento: "visualizada", token });
+          }
         }
       } catch {
         setErroCarga("Não foi possível carregar esta proposta agora. Tente novamente em instantes.");
@@ -72,6 +76,7 @@ export function PropostaPublica({ token }: Props) {
         email: email.trim(),
         observacao: observacao.trim(),
       });
+      void dispararNotificacaoProposta({ evento: "aceita", token });
       setProposta((antiga) =>
         antiga
           ? {

@@ -1,0 +1,339 @@
+import { supabase } from "./supabase";
+import type {
+  AssinaturaConta,
+  CicloAssinatura,
+  FormaPagamentoAsaas,
+  PlanoConta,
+  StatusAssinatura,
+} from "./tipos";
+
+export type CotasPlano = {
+  nome: string;
+  descricao: string;
+  empresas: number;
+  membros: number;
+  propostas: number;
+  modelos: number;
+  catalogo: number;
+  clientes: number;
+  geracoesIa: number;
+};
+
+export const COTAS_POR_PLANO: Record<PlanoConta, CotasPlano> = {
+  gratis: {
+    nome: "Grátis",
+    descricao: "Para autônomos validando suas primeiras propostas digitais.",
+    empresas: 1,
+    membros: 1,
+    propostas: 20,
+    modelos: 5,
+    catalogo: 30,
+    clientes: 15,
+    geracoesIa: 20,
+  },
+  starter: {
+    nome: "Starter",
+    descricao: "Para pequenas equipes comerciais com operação recorrente.",
+    empresas: 3,
+    membros: 15,
+    propostas: 200,
+    modelos: 20,
+    catalogo: 150,
+    clientes: 200,
+    geracoesIa: 200,
+  },
+  pro: {
+    nome: "Pro",
+    descricao: "Para operações comerciais completas com múltiplas marcas e governança.",
+    empresas: 10,
+    membros: 50,
+    propostas: 1000,
+    modelos: 50,
+    catalogo: 500,
+    clientes: 500,
+    geracoesIa: 500,
+  },
+  enterprise: {
+    nome: "Enterprise",
+    descricao: "Operação corporativa sob medida com limites expandidos.",
+    empresas: 30,
+    membros: 200,
+    propostas: 5000,
+    modelos: 200,
+    catalogo: 2000,
+    clientes: 5000,
+    geracoesIa: 2000,
+  },
+};
+
+export const PRECOS_PLANOS: Record<
+  "starter" | "pro",
+  {
+    nome: string;
+    destaque: string;
+    mensal: number;
+    anualTotal: number;
+    anualEquivalenteMensal: number;
+    recursos: string[];
+  }
+> = {
+  starter: {
+    nome: "Starter",
+    destaque: "Essencial para equipes enxutas",
+    mensal: 97,
+    anualTotal: 924,
+    anualEquivalenteMensal: 77,
+    recursos: [
+      "Até 3 áreas de trabalho e 15 membros",
+      "200 propostas ativas e 20 modelos",
+      "Alertas de leitura e aceite por e-mail",
+      "Aceite eletrônico com hash SHA-256",
+      "200 gerações de texto com IA por mês",
+    ],
+  },
+  pro: {
+    nome: "Pro",
+    destaque: "Mais escolhido · Operação completa",
+    mensal: 249,
+    anualTotal: 2388,
+    anualEquivalenteMensal: 199,
+    recursos: [
+      "Até 10 áreas de trabalho e 50 membros",
+      "1.000 propostas, 500 clientes e 500 itens",
+      "White Label sem selo PropostaFlow",
+      "Alçada de aprovação interna e auditoria",
+      "500 gerações com IA e diagnóstico do funil",
+    ],
+  },
+};
+
+function calcularDiasTrial(criadoEm?: string): number {
+  if (!criadoEm) return 14;
+  const inicio = new Date(criadoEm).getTime();
+  if (Number.isNaN(inicio)) return 14;
+  const decorridos = Math.floor((Date.now() - inicio) / (1000 * 60 * 60 * 24));
+  return Math.max(0, 14 - decorridos);
+}
+
+export function mapearAssinaturaBanco(
+  row: Record<string, any> | null | undefined,
+  contaCriadaEm?: string,
+): AssinaturaConta {
+  const diasTrial = calcularDiasTrial(contaCriadaEm);
+
+  if (!row) {
+    if (diasTrial > 0) {
+      return {
+        plano: "pro",
+        ciclo: "mensal",
+        status: "trial",
+        cpfCnpj: "",
+        valor: 0,
+        diasRestantesTrial: diasTrial,
+      };
+    }
+    return {
+      plano: "gratis",
+      ciclo: "mensal",
+      status: "ativa",
+      cpfCnpj: "",
+      valor: 0,
+      diasRestantesTrial: 0,
+    };
+  }
+
+  return {
+    id: String(row.id || ""),
+    plano: (row.plano as PlanoConta) || "gratis",
+    ciclo: (row.ciclo as CicloAssinatura) || "mensal",
+    status: (row.status as StatusAssinatura) || "trial",
+    cpfCnpj: String(row.cpf_cnpj || ""),
+    asaasCustomerId: row.asaas_customer_id ? String(row.asaas_customer_id) : undefined,
+    asaasSubscriptionId: row.asaas_subscription_id ? String(row.asaas_subscription_id) : undefined,
+    ultimaFaturaUrl: row.ultima_fatura_url ? String(row.ultima_fatura_url) : undefined,
+    valor: Number(row.valor || 0),
+    proximoVencimento: row.proximo_vencimento ? String(row.proximo_vencimento) : null,
+    ultimoPagamentoEm: row.ultimo_pagamento_em ? String(row.ultimo_pagamento_em) : null,
+    diasRestantesTrial: diasTrial,
+  };
+}
+
+export function planoEfetivoDaConta(assinatura: AssinaturaConta): PlanoConta {
+  if (assinatura.status === "ativa") return assinatura.plano;
+  if (assinatura.status === "trial") {
+    return (assinatura.diasRestantesTrial ?? 0) > 0 ? "pro" : "gratis";
+  }
+  if (assinatura.status === "pendente" || assinatura.status === "atrasada") {
+    return (assinatura.diasRestantesTrial ?? 0) > 0 ? "pro" : "gratis";
+  }
+  return "gratis";
+}
+
+export function cotasDaAssinatura(assinatura: AssinaturaConta): CotasPlano {
+  return COTAS_POR_PLANO[planoEfetivoDaConta(assinatura)] || COTAS_POR_PLANO.gratis;
+}
+
+export function rotuloPlanoTopbar(assinatura: AssinaturaConta): string {
+  if (assinatura.status === "ativa") {
+    if (assinatura.plano === "pro") return "Plano Pro";
+    if (assinatura.plano === "starter") return "Plano Starter";
+    if (assinatura.plano === "enterprise") return "Enterprise";
+    return "Plano Grátis";
+  }
+  if (assinatura.status === "pendente") {
+    return `Fatura ${assinatura.plano === "pro" ? "Pro" : "Starter"} pendente`;
+  }
+  if (assinatura.status === "atrasada") {
+    return "Fatura em atraso";
+  }
+  if (assinatura.status === "trial" && (assinatura.diasRestantesTrial ?? 0) > 0) {
+    return `Avaliação Pro · ${assinatura.diasRestantesTrial}d`;
+  }
+  return "Plano Grátis";
+}
+
+export function formatarCpfCnpj(valor: string): string {
+  const digitos = valor.replace(/\D/g, "").slice(0, 14);
+  if (digitos.length <= 11) {
+    return digitos
+      .replace(/(\d{3})(\d)/, "$1.$2")
+      .replace(/(\d{3})(\d)/, "$1.$2")
+      .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+  }
+  return digitos
+    .replace(/^(\d{2})(\d)/, "$1.$2")
+    .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
+    .replace(/\.(\d{3})(\d)/, ".$1/$2")
+    .replace(/(\d{4})(\d)/, "$1-$2");
+}
+
+export async function obterAssinaturaConta(contaCriadaEm?: string): Promise<AssinaturaConta> {
+  if (!supabase) {
+    return mapearAssinaturaBanco(null, contaCriadaEm);
+  }
+  try {
+    const { data } = await supabase.from("assinaturas_conta").select("*").maybeSingle();
+    return mapearAssinaturaBanco(data, contaCriadaEm);
+  } catch {
+    return mapearAssinaturaBanco(null, contaCriadaEm);
+  }
+}
+
+async function extrairErroInvoke(error: any, data: any): Promise<{ erro: string; codigoErro?: string }> {
+  if (data && typeof data === "object" && data.erro) {
+    return { erro: String(data.erro), codigoErro: data.codigoErro };
+  }
+  if (error?.context && typeof error.context.json === "function") {
+    try {
+      const json = await error.context.json();
+      if (json?.erro) return { erro: String(json.erro), codigoErro: json.codigoErro };
+    } catch {
+      // ignora
+    }
+  }
+  return { erro: error?.message || "Não foi possível comunicar com o servidor de cobrança." };
+}
+
+export async function criarAssinaturaAsaas(params: {
+  plano: "starter" | "pro";
+  ciclo: CicloAssinatura;
+  cpfCnpj: string;
+  nome: string;
+  formaPagamento: FormaPagamentoAsaas;
+  contaCriadaEm?: string;
+}): Promise<{
+  ok: boolean;
+  faturaUrl?: string;
+  assinatura?: AssinaturaConta;
+  erro?: string;
+  codigoErro?: string;
+}> {
+  if (!supabase) {
+    return { ok: false, erro: "Conexão com o banco de dados indisponível." };
+  }
+  const { data, error } = await supabase.functions.invoke("asaas-cobranca", {
+    body: {
+      acao: "assinar",
+      plano: params.plano,
+      ciclo: params.ciclo,
+      cpfCnpj: params.cpfCnpj,
+      nome: params.nome,
+      formaPagamento: params.formaPagamento,
+    },
+  });
+
+  if (error || !data?.ok) {
+    const det = await extrairErroInvoke(error, data);
+    return { ok: false, erro: det.erro, codigoErro: det.codigoErro };
+  }
+
+  return {
+    ok: true,
+    faturaUrl: data.faturaUrl ? String(data.faturaUrl) : undefined,
+    assinatura: mapearAssinaturaBanco(data.assinatura, params.contaCriadaEm),
+  };
+}
+
+export async function sincronizarAssinaturaAsaas(contaCriadaEm?: string): Promise<{
+  ok: boolean;
+  pago?: boolean;
+  assinatura?: AssinaturaConta;
+  erro?: string;
+  codigoErro?: string;
+}> {
+  if (!supabase) {
+    return { ok: false, erro: "Conexão indisponível." };
+  }
+  const { data, error } = await supabase.functions.invoke("asaas-cobranca", {
+    body: { acao: "sincronizar" },
+  });
+
+  if (error || !data?.ok) {
+    const det = await extrairErroInvoke(error, data);
+    return { ok: false, erro: det.erro, codigoErro: det.codigoErro };
+  }
+
+  return {
+    ok: true,
+    pago: Boolean(data.pago),
+    assinatura: mapearAssinaturaBanco(data.assinatura, contaCriadaEm),
+  };
+}
+
+export async function cancelarAssinaturaAsaas(contaCriadaEm?: string): Promise<{
+  ok: boolean;
+  assinatura?: AssinaturaConta;
+  erro?: string;
+}> {
+  if (!supabase) {
+    return { ok: false, erro: "Conexão indisponível." };
+  }
+  const { data, error } = await supabase.functions.invoke("asaas-cobranca", {
+    body: { acao: "cancelar" },
+  });
+
+  if (error || !data?.ok) {
+    const det = await extrairErroInvoke(error, data);
+    return { ok: false, erro: det.erro };
+  }
+
+  return {
+    ok: true,
+    assinatura: mapearAssinaturaBanco(data.assinatura, contaCriadaEm),
+  };
+}
+
+export async function dispararNotificacaoProposta(
+  payload:
+    | { evento: "visualizada" | "aceita"; token: string }
+    | { evento: "convite_equipe"; membroId: string },
+): Promise<void> {
+  if (!supabase) return;
+  try {
+    await supabase.functions.invoke("notificar-proposta", {
+      body: payload,
+    });
+  } catch {
+    // Disparo em segundo plano: falhas de rede nunca bloqueiam a experiência do usuário
+  }
+}

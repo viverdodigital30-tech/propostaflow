@@ -24,7 +24,8 @@ import {
   X,
 } from "lucide-react";
 import { format } from "date-fns";
-import type { Cliente, Empresa, Proposta, ServicoCatalogo } from "../lib/tipos";
+import type { AssinaturaConta, Cliente, Empresa, Proposta, ServicoCatalogo } from "../lib/tipos";
+import { rotuloPlanoTopbar } from "../lib/assinatura";
 import { varsDoTema } from "../lib/temas";
 import { LogoPropostaFlow } from "./LogoPropostaFlow";
 import { SeletorEmpresa } from "./SeletorEmpresa";
@@ -51,6 +52,7 @@ type Props = {
   propostas: Proposta[];
   clientes: Cliente[];
   servicos: ServicoCatalogo[];
+  assinatura?: AssinaturaConta;
   onMudarAba: (aba: AbaWorkspace) => void;
   onAbrirProposta: (id: string) => void;
   onSelecionarEmpresa: (id: string) => void;
@@ -86,6 +88,7 @@ export function LayoutWorkspace({
   propostas,
   clientes,
   servicos,
+  assinatura,
   onMudarAba,
   onAbrirProposta,
   onSelecionarEmpresa,
@@ -349,9 +352,26 @@ export function LayoutWorkspace({
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="hidden items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-600 xl:inline-flex">
-              <Crown size={12} /> Recursos Pro liberados
-            </span>
+            {assinatura && (
+              <button
+                type="button"
+                onClick={() => onMudarAba("configuracoes")}
+                title="Gerenciar plano e cobrança"
+                className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors duration-150 xl:inline-flex ${
+                  assinatura.status === "atrasada"
+                    ? "border-rose-500/35 bg-rose-500/10 text-rose-600 hover:bg-rose-500/15"
+                    : assinatura.status === "pendente"
+                      ? "border-amber-500/35 bg-amber-500/10 text-amber-600 hover:bg-amber-500/15"
+                      : assinatura.plano === "pro" || assinatura.plano === "enterprise"
+                        ? "border-amber-500/30 bg-amber-500/10 text-amber-600 hover:bg-amber-500/15"
+                        : assinatura.plano === "starter"
+                          ? "border-sky-500/30 bg-sky-500/10 text-sky-600 hover:bg-sky-500/15"
+                          : "border-[var(--border-soft)] bg-[var(--paper)] text-[var(--ink-dim)] hover:text-[var(--ink)]"
+                }`}
+              >
+                <Crown size={12} /> {rotuloPlanoTopbar(assinatura)}
+              </button>
+            )}
 
             <button
               type="button"

@@ -332,3 +332,33 @@ alter table public.propostas force row level security;
 alter table public.logs_atividade force row level security;
 alter table public.membros_equipe force row level security;
 alter table public.perfis_conta force row level security;
+
+
+-- 11. ASSINATURAS E COBRANÇA RECORRENTE (ASAAS) -------------------------------
+create table if not exists public.assinaturas_conta (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null unique references auth.users (id) on delete cascade,
+  plano text not null default 'gratis' check (plano in ('gratis', 'starter', 'pro', 'enterprise')),
+  ciclo text not null default 'mensal' check (ciclo in ('mensal', 'anual')),
+  status text not null default 'trial' check (status in ('trial', 'pendente', 'ativa', 'atrasada', 'cancelada')),
+  cpf_cnpj text not null default '',
+  asaas_customer_id text,
+  asaas_subscription_id text,
+  ultima_fatura_url text,
+  valor numeric(12,2) not null default 0,
+  proximo_vencimento date,
+  ultimo_pagamento_em timestamptz,
+  criado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now()
+);
+
+alter table public.assinaturas_conta enable row level security;
+alter table public.assinaturas_conta force row level security;
+revoke all on public.assinaturas_conta from anon;
+grant select on public.assinaturas_conta to authenticated;
+
+create policy "assinaturas_conta_owner_select"
+  on public.assinaturas_conta
+  for select
+  to authenticated
+  using ((select auth.uid()) = owner_id);

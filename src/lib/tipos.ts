@@ -250,4 +250,24 @@ export type EventoProposta = {
   criado_em: string;
 };
 
+export type PlanoConta = "gratis" | "starter" | "pro" | "enterprise";
+export type CicloAssinatura = "mensal" | "anual";
+export type StatusAssinatura = "trial" | "pendente" | "ativa" | "atrasada" | "cancelada";
+export type FormaPagamentoAsaas = "PIX" | "CREDIT_CARD" | "BOLETO" | "UNDEFINED";
+
+export type AssinaturaConta = {
+  id?: string;
+  plano: PlanoConta;
+  ciclo: CicloAssinatura;
+  status: StatusAssinatura;
+  cpfCnpj: string;
+  asaasCustomerId?: string;
+  asaasSubscriptionId?: string;
+  ultimaFaturaUrl?: string;
+  valor: number;
+  proximoVencimento?: string | null;
+  ultimoPagamentoEm?: string | null;
+  diasRestantesTrial?: number;
+};
+
 export type NovaProposta = Omit<Proposta, "id" | "criado_em" | "atualizado_em">;

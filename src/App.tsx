@@ -3,7 +3,13 @@ import type { Session } from "@supabase/supabase-js";
 import { db, modoNuvem } from "./nucleo";
 import { supabase } from "./lib/supabase";
 import { checarContaEmailVerificada } from "./lib/seguranca";
+import {
+  dispararNotificacaoProposta,
+  mapearAssinaturaBanco,
+  obterAssinaturaConta,
+} from "./lib/assinatura";
 import type {
+  AssinaturaConta,
   Cliente,
   Empresa,
   LogAtividade,
@@ -163,6 +169,9 @@ function AppPrivado({
   const [logs, setLogs] = useState<LogAtividade[]>([]);
   const [membros, setMembros] = useState<MembroEquipe[]>([]);
   const [perfil, setPerfil] = useState<PerfilConta>(PERFIL_PADRAO);
+  const [assinatura, setAssinatura] = useState<AssinaturaConta>(() =>
+    mapearAssinaturaBanco(null),
+  );
 
   const [aba, setAba] = useState<AbaWorkspace>("dashboard");
   const [aberta, setAberta] = useState<string | null>(null);
@@ -203,6 +212,7 @@ function AppPrivado({
       listaLogs,
       listaMembros,
       listaPerfis,
+      assinaturaAtual,
     ] = await Promise.all([
       colEmpresas.listar(),
       colPropostas.listar(),
@@ -212,6 +222,7 @@ function AppPrivado({
       colLogs.listar().catch(() => [] as LogAtividade[]),
       colMembros.listar().catch(() => [] as MembroEquipe[]),
       colPerfis.listar().catch(() => [] as PerfilConta[]),
+      obterAssinaturaConta(sessao?.user?.created_at),
     ]);
     setEmpresas(listaEmpresas);
     setPropostas(listaPropostas);
@@ -220,9 +231,10 @@ function AppPrivado({
     setModelosProprios(listaModelos);
     setLogs(listaLogs);
     setMembros(listaMembros);
+    setAssinatura(assinaturaAtual);
     if (listaPerfis[0]) setPerfil(listaPerfis[0]);
     return { listaEmpresas, listaPropostas, listaClientes, listaServicos, listaModelos, listaLogs };
-  }, []);
+  }, [sessao?.user?.created_at]);
 
   const registrarLog = useCallback(
     async (
@@ -296,6 +308,7 @@ function AppPrivado({
           listaLogs,
           listaMembros,
           listaPerfis,
+          assinaturaInicial,
         ] = await Promise.all([
           colEmpresas.listar(),
           colPropostas.listar(),
@@ -305,6 +318,7 @@ function AppPrivado({
           colLogs.listar().catch(() => [] as LogAtividade[]),
           colMembros.listar().catch(() => [] as MembroEquipe[]),
           colPerfis.listar().catch(() => [] as PerfilConta[]),
+          obterAssinaturaConta(sessao?.user?.created_at),
         ]);
 
         const contaNovaSemEmpresa = listaEmpresas.length === 0;
@@ -402,6 +416,7 @@ function AppPrivado({
         setModelosProprios(listaModelos);
         setLogs(listaLogs);
         setMembros(listaMembros);
+        setAssinatura(assinaturaInicial);
         if (listaPerfis[0]) setPerfil(listaPerfis[0]);
         setEmpresaAtivaId(inicialId);
         salvarEmpresaAtivaId(inicialId);
@@ -479,6 +494,7 @@ function AppPrivado({
     setLogs([]);
     setMembros([]);
     setPerfil(PERFIL_PADRAO);
+    setAssinatura(mapearAssinaturaBanco(null));
     setAberta(null);
     setEmailVerificado(false);
   };
@@ -793,6 +809,9 @@ function AppPrivado({
   const convidarMembro = async (dados: NovoMembroEquipe) => {
     const criado = await colMembros.criar(dados);
     setMembros((antigos) => [criado, ...antigos]);
+    if (modoNuvem) {
+      void dispararNotificacaoProposta({ evento: "convite_equipe", membroId: criado.id });
+    }
     void registrarLog(
       dados.empresaId,
       "criou",
@@ -880,6 +899,7 @@ function AppPrivado({
         propostas={propostasDaEmpresa}
         clientes={clientesDaEmpresa}
         servicos={servicosDaEmpresa}
+        assinatura={assinatura}
         onMudarAba={setAba}
         onAbrirProposta={setAberta}
         onSelecionarEmpresa={selecionarEmpresa}
@@ -898,6 +918,7 @@ function AppPrivado({
             modelos={modelosDaEmpresa}
             servicos={servicosDaEmpresa}
             clientes={clientesDaEmpresa}
+            assinatura={assinatura}
             onAbrirProposta={setAberta}
             onNovaProposta={() => setModalNovaProposta(true)}
             onMudarAba={setAba}
@@ -1037,9 +1058,12 @@ function AppPrivado({
             logs={logsDaEmpresa}
             membros={membrosDaEmpresa}
             perfil={perfil}
+            assinatura={assinatura}
+            contaCriadaEm={sessao?.user?.created_at}
             usuarioEmail={sessao?.user?.email}
             modoNuvem={modoNuvem}
             onSalvarPerfil={salvarPerfil}
+            onAtualizarAssinatura={setAssinatura}
             onPreviewEmpresa={previewLocalEmpresa}
             onSalvarEmpresa={atualizarEmpresa}
             onAplicarIdentidadePropostas={aplicarIdentidadeNasPropostas}

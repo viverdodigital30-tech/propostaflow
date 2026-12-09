@@ -10,12 +10,14 @@ import {
 } from "lucide-react";
 import { format, subDays } from "date-fns";
 import type {
+  AssinaturaConta,
   Cliente,
   Empresa,
   ModeloEmpresa,
   Proposta,
   ServicoCatalogo,
 } from "../lib/tipos";
+import { cotasDaAssinatura, mapearAssinaturaBanco } from "../lib/assinatura";
 import { brl, datasProposta, formatarResumoValor, totalFinal } from "../lib/util";
 import type { AbaWorkspace } from "../components/LayoutWorkspace";
 
@@ -26,6 +28,7 @@ type Props = {
   modelos: ModeloEmpresa[];
   servicos: ServicoCatalogo[];
   clientes: Cliente[];
+  assinatura?: AssinaturaConta;
   onAbrirProposta: (id: string) => void;
   onNovaProposta: () => void;
   onMudarAba: (aba: AbaWorkspace) => void;
@@ -41,6 +44,7 @@ export function Dashboard({
   modelos,
   servicos,
   clientes,
+  assinatura,
   onAbrirProposta,
   onNovaProposta,
   onMudarAba,
@@ -178,12 +182,13 @@ export function Dashboard({
     setTimeout(() => setAtualizando(false), 400);
   };
 
+  const limitesPlano = cotasDaAssinatura(assinatura ?? mapearAssinaturaBanco(null));
   const cotas = [
-    { rotulo: "Propostas", atual: propostas.length, max: 200, aba: "propostas" as AbaWorkspace },
-    { rotulo: "Modelos próprios", atual: modelos.length, max: 20, aba: "modelos" as AbaWorkspace },
-    { rotulo: "Produtos e serviços", atual: servicos.length, max: 150, aba: "catalogo" as AbaWorkspace },
-    { rotulo: "Clientes salvos", atual: clientes.length, max: 200, aba: "clientes" as AbaWorkspace },
-    { rotulo: "Áreas de trabalho", atual: empresasTotal, max: 10, aba: "empresas" as AbaWorkspace },
+    { rotulo: "Propostas", atual: propostas.length, max: limitesPlano.propostas, aba: "propostas" as AbaWorkspace },
+    { rotulo: "Modelos próprios", atual: modelos.length, max: limitesPlano.modelos, aba: "modelos" as AbaWorkspace },
+    { rotulo: "Produtos e serviços", atual: servicos.length, max: limitesPlano.catalogo, aba: "catalogo" as AbaWorkspace },
+    { rotulo: "Clientes salvos", atual: clientes.length, max: limitesPlano.clientes, aba: "clientes" as AbaWorkspace },
+    { rotulo: "Áreas de trabalho", atual: empresasTotal, max: limitesPlano.empresas, aba: "empresas" as AbaWorkspace },
   ];
 
   return (
