@@ -110,6 +110,165 @@ async function gerarQrSvgDataUrl(pixCode: string): Promise<string> {
   }
 }
 
+async function obterOuCriarPlanoSyncPay(
+  syncToken: string,
+  supabaseAdmin: any,
+  planoId: "starter" | "pro",
+  ciclo: "mensal" | "anual",
+): Promise<{ ok: boolean; planToken: string; checkoutUrl: string; erro?: string }> {
+  const infoPlano = TABELA_PRECOS[planoId];
+  const valor = ciclo === "anual" ? infoPlano.anual : infoPlano.mensal;
+  const diasCiclo = ciclo === "anual" ? 365 : 30;
+  const rotuloCiclo = ciclo === "anual" ? "Anual" : "Mensal";
+  const descricao = `PropostaFlow - Plano ${infoPlano.nome} (${rotuloCiclo})`;
+
+  const chavePlanoFull = `${planoId}_${ciclo}`;
+  const chavePlanoFallback = `${planoId}_${ciclo}_pixrec`;
+
+  const { data: planosCache } = await supabaseAdmin
+    .from("syncpay_planos_cache")
+    .select("*")
+    .in("chave", [chavePlanoFull, chavePlanoFallback]);
+
+  const cacheFull = (planosCache || []).find((p: any) => p.chave === chavePlanoFull);
+  if (cacheFull?.plan_token && cacheFull?.checkout_url) {
+    return {
+      ok: true,
+      planToken: String(cacheFull.plan_token),
+      checkoutUrl: String(cacheFull.checkout_url),
+    };
+  }
+
+  const cacheFallback = (planosCache || []).find((p: any) => p.chave === chavePlanoFallback);
+  const fallbackRecente =
+    cacheFallback?.criado_em &&
+    Date.now() - new Date(cacheFallback.criado_em).getTime() < 30 * 60 * 1000;
+
+  if (fallbackRecente && cacheFallback?.plan_token && cacheFallback?.checkout_url) {
+    return {
+      ok: true,
+      planToken: String(cacheFallback.plan_token),
+      checkoutUrl: String(cacheFallback.checkout_url),
+    };
+  }
+
+  const tentativasMetodos: {
+    chaveSalvar: string;
+    methods: string[];
+    padrao: string;
+  }[] = [
+    {
+      chaveSalvar: chavePlanoFull,
+      methods: ["credit_card", "pix_automatico", "qr_code"],
+      padrao: "credit_card",
+    },
+    {
+      chaveSalvar: chavePlanoFallback,
+      methods: ["pix_automatico", "qr_code"],
+      padrao: "pix_automatico",
+    },
+    {
+      chaveSalvar: chavePlanoFallback,
+      methods: ["qr_code"],
+      padrao: "qr_code",
+    },
+  ];
+
+  let ultimoErroPlano = "Não foi possível gerar o plano de assinatura na Sync Pay.";
+
+  for (const tent of tentativasMetodos) {
+    // Se já existia plano fallback e o cartão acabou de ser liberado, tenta atualizar o mesmo token primeiro
+    if (tent.chaveSalvar === chavePlanoFull && cacheFallback?.plan_token) {
+      const atualiza = await chamarSyncPay(
+        syncToken,
+        "PUT",
+        `/subscription-plans/${encodeURIComponent(String(cacheFallback.plan_token))}`,
+        {
+          name: descricao,
+          description: `Acesso completo ao ${descricao}`,
+          amount: valor.toFixed(2),
+          periodicity_days: diasCiclo,
+          billing_methods: tent.methods,
+          default_billing_method: tent.padrao,
+        },
+      );
+      const dadosUpd = atualiza.json?.data || atualiza.json || {};
+      const urlUpd = String(dadosUpd.checkout_url || cacheFallback.checkout_url || "").trim();
+      if (atualiza.ok && urlUpd) {
+        const tkUpd = String(dadosUpd.token || cacheFallback.plan_token);
+        await supabaseAdmin.from("syncpay_planos_cache").upsert(
+          {
+            chave: chavePlanoFull,
+            plano: planoId,
+            ciclo,
+            valor,
+            periodicidade_dias: diasCiclo,
+            plan_token: tkUpd,
+            checkout_url: urlUpd,
+            criado_em: new Date().toISOString(),
+          },
+          { onConflict: "chave" },
+        );
+        return { ok: true, planToken: tkUpd, checkoutUrl: urlUpd };
+      }
+    }
+
+    const criaPlano = await chamarSyncPay(syncToken, "POST", "/subscription-plans", {
+      name: descricao,
+      description: `Acesso completo ao ${descricao}`,
+      amount: valor.toFixed(2),
+      periodicity_days: diasCiclo,
+      billing_methods: tent.methods,
+      default_billing_method: tent.padrao,
+    });
+
+    const dadosPlano = criaPlano.json?.data || criaPlano.json || {};
+    const tk = String(dadosPlano.token || "").trim();
+    const url = String(dadosPlano.checkout_url || "").trim();
+
+    if (criaPlano.ok && url) {
+      await supabaseAdmin.from("syncpay_planos_cache").upsert(
+        {
+          chave: tent.chaveSalvar,
+          plano: planoId,
+          ciclo,
+          valor,
+          periodicidade_dias: diasCiclo,
+          plan_token: tk,
+          checkout_url: url,
+          criado_em: new Date().toISOString(),
+        },
+        { onConflict: "chave" },
+      );
+      return { ok: true, planToken: tk, checkoutUrl: url };
+    }
+
+    if (criaPlano.json?.message) {
+      ultimoErroPlano = String(criaPlano.json.message);
+    }
+  }
+
+  return { ok: false, planToken: "", checkoutUrl: "", erro: ultimoErroPlano };
+}
+
+async function garantirCatalogoCompletoSyncPay(syncToken: string, supabaseAdmin: any) {
+  const combinacoes: { plano: "starter" | "pro"; ciclo: "mensal" | "anual" }[] = [
+    { plano: "starter", ciclo: "mensal" },
+    { plano: "starter", ciclo: "anual" },
+    { plano: "pro", ciclo: "mensal" },
+    { plano: "pro", ciclo: "anual" },
+  ];
+
+  const resultados: Record<string, string> = {};
+  for (const item of combinacoes) {
+    const res = await obterOuCriarPlanoSyncPay(syncToken, supabaseAdmin, item.plano, item.ciclo);
+    if (res.ok) {
+      resultados[`${item.plano}_${item.ciclo}`] = res.checkoutUrl;
+    }
+  }
+  return resultados;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -155,13 +314,22 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => ({}));
     const acao = String(body.acao || "assinar").trim();
 
+    const syncToken = await obterTokenSyncPay(clientId, clientSecret);
+
+    // AÇÃO 0: GARANTIR OS 4 PLANOS (STARTER/PRO x MENSAL/ANUAL) ATIVOS NA SYNC PAY
+    if (acao === "garantir_planos") {
+      const planos = await garantirCatalogoCompletoSyncPay(syncToken, supabaseAdmin);
+      return new Response(JSON.stringify({ ok: true, planos }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const { data: atual } = await supabaseAdmin
       .from("assinaturas_conta")
       .select("*")
       .eq("owner_id", user.id)
       .maybeSingle();
-
-    const syncToken = await obterTokenSyncPay(clientId, clientSecret);
 
     // AÇÃO 1: VERIFICAR / SINCRONIZAR PAGAMENTO DIRETO NA SYNC PAY
     if (acao === "sincronizar") {
@@ -290,12 +458,14 @@ Deno.serve(async (req: Request) => {
 
     const infoPlano = TABELA_PRECOS[planoId];
     const valor = ciclo === "anual" ? infoPlano.anual : infoPlano.mensal;
-    const diasCiclo = ciclo === "anual" ? 365 : 30;
     const descricao = `PropostaFlow - Plano ${infoPlano.nome} (${ciclo === "anual" ? "Anual" : "Mensal"})`;
     const contaVipProprietario =
       atual?.status === "ativa" &&
       atual?.plano === "pro" &&
       Number(atual?.valor || 0) === 0;
+
+    // Garante em paralelo que os 4 planos (Mensal e Anual de Starter e Pro) estejam cadastrados na Sync Pay
+    await garantirCatalogoCompletoSyncPay(syncToken, supabaseAdmin);
 
     // MODO A: PIX DIRETO NA TELA (QR CODE + COPIA E COLA VIA /cash-in)
     if (forma === "PIX") {
@@ -387,92 +557,15 @@ Deno.serve(async (req: Request) => {
     }
 
     // MODO B: ASSINATURA RECORRENTE NO CARTÃO / PIX AUTOMÁTICO (/subscription-plans)
-    const chavePlanoFull = `${planoId}_${ciclo}`;
-    const chavePlanoFallback = `${planoId}_${ciclo}_pixrec`;
-
-    const { data: planosCache } = await supabaseAdmin
-      .from("syncpay_planos_cache")
-      .select("*")
-      .in("chave", [chavePlanoFull, chavePlanoFallback]);
-
-    const cacheFull = (planosCache || []).find((p: any) => p.chave === chavePlanoFull);
-    const cacheFallback = (planosCache || []).find((p: any) => p.chave === chavePlanoFallback);
-    const fallbackRecente =
-      cacheFallback?.criado_em &&
-      Date.now() - new Date(cacheFallback.criado_em).getTime() < 30 * 60 * 1000;
-
-    let planToken = String(cacheFull?.plan_token || (fallbackRecente ? cacheFallback?.plan_token : "") || "");
-    let checkoutUrl = String(cacheFull?.checkout_url || (fallbackRecente ? cacheFallback?.checkout_url : "") || "");
-
-    if (!planToken || !checkoutUrl) {
-      const tentativasMetodos: {
-        chaveSalvar: string;
-        methods: string[];
-        padrao: string;
-      }[] = [
-        {
-          chaveSalvar: chavePlanoFull,
-          methods: ["credit_card", "pix_automatico", "qr_code"],
-          padrao: "credit_card",
-        },
-        {
-          chaveSalvar: chavePlanoFallback,
-          methods: ["pix_automatico", "qr_code"],
-          padrao: "pix_automatico",
-        },
-        {
-          chaveSalvar: chavePlanoFallback,
-          methods: ["qr_code"],
-          padrao: "qr_code",
-        },
-      ];
-
-      let ultimoErroPlano = "Não foi possível gerar o link de assinatura recorrente na Sync Pay.";
-
-      for (const tent of tentativasMetodos) {
-        const criaPlano = await chamarSyncPay(syncToken, "POST", "/subscription-plans", {
-          name: descricao,
-          description: `Acesso completo ao ${descricao}`,
-          amount: valor.toFixed(2),
-          periodicity_days: diasCiclo,
-          billing_methods: tent.methods,
-          default_billing_method: tent.padrao,
-        });
-
-        const dadosPlano = criaPlano.json?.data || criaPlano.json || {};
-        const tk = String(dadosPlano.token || "").trim();
-        const url = String(dadosPlano.checkout_url || "").trim();
-
-        if (criaPlano.ok && url) {
-          planToken = tk;
-          checkoutUrl = url;
-          await supabaseAdmin.from("syncpay_planos_cache").upsert(
-            {
-              chave: tent.chaveSalvar,
-              plano: planoId,
-              ciclo,
-              valor,
-              periodicidade_dias: diasCiclo,
-              plan_token: planToken,
-              checkout_url: checkoutUrl,
-              criado_em: new Date().toISOString(),
-            },
-            { onConflict: "chave" },
-          );
-          break;
-        }
-
-        if (criaPlano.json?.message) {
-          ultimoErroPlano = String(criaPlano.json.message);
-        }
-      }
-
-      if (!checkoutUrl) {
-        return new Response(JSON.stringify({ ok: false, erro: ultimoErroPlano }), {
-          status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
+    const planoSync = await obterOuCriarPlanoSyncPay(syncToken, supabaseAdmin, planoId, ciclo);
+    if (!planoSync.ok || !planoSync.checkoutUrl) {
+      return new Response(
+        JSON.stringify({
+          ok: false,
+          erro: planoSync.erro || "Não foi possível obter o link de assinatura na Sync Pay.",
+        }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
     }
 
     const { data: salvaSub, error: subErr } = await supabaseAdmin
@@ -487,10 +580,10 @@ Deno.serve(async (req: Request) => {
           cpf_cnpj: cpfCnpj,
           telefone: telefoneFinal,
           valor: contaVipProprietario ? 0 : valor,
-          syncpay_plan_token: planToken,
+          syncpay_plan_token: planoSync.planToken,
           syncpay_pix_code: null,
           syncpay_pix_qr: null,
-          ultima_fatura_url: checkoutUrl,
+          ultima_fatura_url: planoSync.checkoutUrl,
           atualizado_em: new Date().toISOString(),
         },
         { onConflict: "owner_id" },
@@ -509,7 +602,7 @@ Deno.serve(async (req: Request) => {
       JSON.stringify({
         ok: true,
         modo: "recorrente",
-        faturaUrl: checkoutUrl,
+        faturaUrl: planoSync.checkoutUrl,
         assinatura: salvaSub,
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },

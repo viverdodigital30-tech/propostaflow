@@ -348,6 +348,17 @@ export async function cancelarAssinaturaSyncPay(contaCriadaEm?: string): Promise
   };
 }
 
+export async function garantirPlanosSyncPay(): Promise<void> {
+  if (!supabase) return;
+  try {
+    await supabase.functions.invoke("syncpay-cobranca", {
+      body: { acao: "garantir_planos" },
+    });
+  } catch {
+    // Provisionamento em segundo plano: nunca bloqueia a interface
+  }
+}
+
 export async function dispararNotificacaoProposta(
   payload:
     | { evento: "visualizada" | "aceita"; token: string }
