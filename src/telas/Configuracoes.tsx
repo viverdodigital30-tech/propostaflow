@@ -3,6 +3,7 @@ import {
   Bell,
   Building2,
   Check,
+  Copy,
   CreditCard,
   Crown,
   Download,
@@ -14,6 +15,7 @@ import {
   MapPin,
   Palette,
   Plus,
+  QrCode,
   RefreshCw,
   Shield,
   Sparkles,
@@ -32,13 +34,14 @@ import { gerarSlug, nomeDoSegmento, SEGMENTOS } from "../lib/empresas";
 import { CORES_MARCA, hexValido, TEMAS } from "../lib/temas";
 import { brl, totalFinal } from "../lib/util";
 import {
-  cancelarAssinaturaAsaas,
+  cancelarAssinaturaSyncPay,
   cotasDaAssinatura,
-  criarAssinaturaAsaas,
+  criarCobrancaSyncPay,
   formatarCpfCnpj,
+  formatarTelefoneBr,
   PRECOS_PLANOS,
   rotuloPlanoTopbar,
-  sincronizarAssinaturaAsaas,
+  sincronizarCobrancaSyncPay,
 } from "../lib/assinatura";
 import type {
   ArtigoMarca,
@@ -48,7 +51,7 @@ import type {
   Empresa,
   EstiloCardMarca,
   EstiloFonte,
-  FormaPagamentoAsaas,
+  FormaPagamentoSyncPay,
   LogAtividade,
   MembroEquipe,
   ModeloEmpresa,
@@ -210,7 +213,7 @@ export function Configuracoes({
   const [conviteEmail, setConviteEmail] = useState("");
   const [convitePapel, setConvitePapel] = useState<PapelMembro>("vendedor");
 
-  // White Label & Plano
+  // White Label & Plano (Sync Pay)
   const [dominioCustom, setDominioCustom] = useState(`propostas.${empresa.slug}.com.br`);
   const [codigoPromo, setCodigoPromo] = useState(perfil.codigoResgatado || "");
   const [cicloSelecionado, setCicloSelecionado] = useState<CicloAssinatura>(
@@ -223,7 +226,17 @@ export function Configuracoes({
   const [cpfCnpjPagador, setCpfCnpjPagador] = useState(
     formatarCpfCnpj(assinatura.cpfCnpj || empresa.documento || ""),
   );
-  const [formaPagamento, setFormaPagamento] = useState<FormaPagamentoAsaas>("PIX");
+  const [telefonePagador, setTelefonePagador] = useState(
+    formatarTelefoneBr(assinatura.telefone || perfil.telefone || empresa.telefoneComercial || ""),
+  );
+  const [formaPagamento, setFormaPagamento] = useState<FormaPagamentoSyncPay>("PIX");
+  const [pixAtivo, setPixAtivo] = useState<{
+    code: string;
+    qr: string;
+    valor: number;
+    planoNome: string;
+  } | null>(null);
+  const [pixCopiado, setPixCopiado] = useState(false);
   const [processandoCobranca, setProcessandoCobranca] = useState(false);
   const [sincronizandoFatura, setSincronizandoFatura] = useState(false);
   const [confirmandoCancelamento, setConfirmandoCancelamento] = useState(false);
@@ -542,37 +555,79 @@ export function Configuracoes({
 
   const abrirCheckoutPlano = (plano: "starter" | "pro") => {
     setErro("");
+    setPixAtivo(null);
+    setPixCopiado(false);
     setNomePagador(perfil.nomeExibicao || empresa.nome || "");
     setCpfCnpjPagador(formatarCpfCnpj(assinatura.cpfCnpj || empresa.documento || ""));
+    setTelefonePagador(
+      formatarTelefoneBr(assinatura.telefone || perfil.telefone || empresa.telefoneComercial || ""),
+    );
     setModalCheckoutPlano(plano);
   };
 
-  const confirmarAssinaturaAsaas = async (ev: React.FormEvent) => {
+  const reabrirPixPendente = () => {
+    if (!assinatura.syncpayPixCode) return;
+    setErro("");
+    setPixCopiado(false);
+    const planoRef = assinatura.plano === "pro" ? "pro" : "starter";
+    setModalCheckoutPlano(planoRef);
+    setPixAtivo({
+      code: assinatura.syncpayPixCode,
+      qr: assinatura.syncpayPixQr || "",
+      valor: assinatura.valor,
+      planoNome: PRECOS_PLANOS[planoRef].nome,
+    });
+  };
+
+  const copiarCodigoPix = async (codigo: string) => {
+    try {
+      await navigator.clipboard.writeText(codigo);
+      setPixCopiado(true);
+      setTimeout(() => setPixCopiado(false), 2600);
+    } catch {
+      setErro("Não foi possível copiar automaticamente. Selecione o código acima.");
+    }
+  };
+
+  const confirmarCobrancaSyncPay = async (ev: React.FormEvent) => {
     ev.preventDefault();
     if (!modalCheckoutPlano) return;
     if (!modoNuvem) {
-      setErro("Conecte sua conta na nuvem para emitir assinaturas via Asaas.");
+      setErro("Conecte sua conta na nuvem para emitir cobranças via Sync Pay.");
       return;
     }
     setErro("");
     setProcessandoCobranca(true);
     try {
-      const res = await criarAssinaturaAsaas({
+      const res = await criarCobrancaSyncPay({
         plano: modalCheckoutPlano,
         ciclo: cicloSelecionado,
         cpfCnpj: cpfCnpjPagador,
         nome: nomePagador,
+        telefone: telefonePagador,
         formaPagamento,
         contaCriadaEm,
       });
       if (!res.ok || !res.assinatura) {
-        setErro(res.erro || "Não foi possível gerar a cobrança no Asaas.");
+        setErro(res.erro || "Não foi possível gerar a cobrança na Sync Pay.");
         return;
       }
       onAtualizarAssinatura(res.assinatura);
+
+      if (res.modo === "pix" && res.pixCode) {
+        const info = PRECOS_PLANOS[modalCheckoutPlano];
+        setPixAtivo({
+          code: res.pixCode,
+          qr: res.pixQr || "",
+          valor: cicloSelecionado === "anual" ? info.anualTotal : info.mensal,
+          planoNome: info.nome,
+        });
+        return;
+      }
+
       setModalCheckoutPlano(null);
       notificarSucesso(
-        "Cobrança gerada com sucesso no Asaas! Conclua o pagamento na fatura para ativação automática.",
+        "Link de assinatura Sync Pay gerado! Conclua o pagamento no checkout seguro para ativação automática.",
       );
       if (res.faturaUrl) {
         window.open(res.faturaUrl, "_blank", "noopener,noreferrer");
@@ -582,31 +637,45 @@ export function Configuracoes({
     }
   };
 
-  const verificarPagamentoAsaas = async () => {
-    setErro("");
-    setSincronizandoFatura(true);
+  const verificarPagamentoSyncPay = async (silencioso = false) => {
+    if (!silencioso) {
+      setErro("");
+      setSincronizandoFatura(true);
+    }
     try {
-      const res = await sincronizarAssinaturaAsaas(contaCriadaEm);
+      const res = await sincronizarCobrancaSyncPay(contaCriadaEm);
       if (!res.ok || !res.assinatura) {
-        setErro(res.erro || "Não foi possível consultar o status da cobrança.");
+        if (!silencioso) {
+          setErro(res.erro || "Não foi possível consultar o status na Sync Pay.");
+        }
         return;
       }
       onAtualizarAssinatura(res.assinatura);
       if (res.pago || res.assinatura.status === "ativa") {
-        notificarSucesso("Pagamento confirmado! Seu plano e todas as cotas já estão ativos.");
-      } else {
-        notificarSucesso("Fatura consultada: o Asaas ainda aguarda a compensação do pagamento.");
+        setPixAtivo(null);
+        setModalCheckoutPlano(null);
+        notificarSucesso("Pagamento confirmado via Sync Pay! Seu plano e todas as cotas já estão ativos.");
+      } else if (!silencioso) {
+        notificarSucesso("Consulta concluída: a Sync Pay ainda aguarda a confirmação do pagamento.");
       }
     } finally {
-      setSincronizandoFatura(false);
+      if (!silencioso) setSincronizandoFatura(false);
     }
   };
+
+  useEffect(() => {
+    if (!pixAtivo || !modoNuvem) return;
+    const timer = window.setInterval(() => {
+      void verificarPagamentoSyncPay(true);
+    }, 6000);
+    return () => window.clearInterval(timer);
+  }, [pixAtivo, modoNuvem]);
 
   const executarCancelamentoAssinatura = async () => {
     setErro("");
     setProcessandoCobranca(true);
     try {
-      const res = await cancelarAssinaturaAsaas(contaCriadaEm);
+      const res = await cancelarAssinaturaSyncPay(contaCriadaEm);
       if (!res.ok || !res.assinatura) {
         setErro(res.erro || "Não foi possível cancelar a assinatura agora.");
         return;
@@ -1852,7 +1921,7 @@ export function Configuracoes({
                               : ""
                           }`
                         : assinatura.status === "pendente"
-                          ? `Cobrança Asaas gerada (${brl(assinatura.valor)}) · Conclua o pagamento para ativação imediata.`
+                          ? `Cobrança Sync Pay gerada (${brl(assinatura.valor)}) · Conclua o pagamento para liberação automática.`
                           : assinatura.status === "trial" && (assinatura.diasRestantesTrial ?? 0) > 0
                             ? `Você está no período de avaliação gratuita com cotas Pro liberadas (${assinatura.diasRestantesTrial} dias restantes).`
                             : "Links públicos com aceite SHA-256, IA comercial, múltiplos workspaces e importação CSV."}
@@ -1865,19 +1934,32 @@ export function Configuracoes({
                   )}
                 </div>
 
-                {(assinatura.ultimaFaturaUrl || assinatura.asaasSubscriptionId) && (
+                {(assinatura.syncpayPixCode ||
+                  assinatura.ultimaFaturaUrl ||
+                  assinatura.syncpayIdentifier ||
+                  assinatura.syncpaySubscriptionToken) && (
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border-soft)] bg-[var(--sidebar-bg)] p-3.5 text-xs">
                     <div>
                       <p className="font-semibold text-[var(--ink)]">
                         {assinatura.status === "pendente" || assinatura.status === "atrasada"
-                          ? "Fatura Asaas aguardando pagamento"
-                          : "Gestão da assinatura recorrente Asaas"}
+                          ? "Pagamento Sync Pay aguardando confirmação"
+                          : "Gestão da assinatura Sync Pay"}
                       </p>
                       <p className="text-[var(--ink-dim)]">
-                        Pague por PIX (ativação automática em segundos), Cartão de Crédito ou Boleto Bancário.
+                        PIX Copia e Cola ou Cartão / PIX Automático com ativação em segundos via webhook Sync Pay.
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
+                      {assinatura.syncpayPixCode && assinatura.status !== "ativa" && (
+                        <button
+                          type="button"
+                          onClick={reabrirPixPendente}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--on-accent)] transition-opacity duration-150 hover:opacity-90"
+                        >
+                          <QrCode size={13} />
+                          <span>Ver QR Code PIX</span>
+                        </button>
+                      )}
                       {assinatura.ultimaFaturaUrl && (
                         <a
                           href={assinatura.ultimaFaturaUrl}
@@ -1886,14 +1968,14 @@ export function Configuracoes({
                           className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--on-accent)] transition-opacity duration-150 hover:opacity-90"
                         >
                           <ExternalLink size={13} />
-                          <span>Abrir fatura Asaas</span>
+                          <span>Abrir checkout Sync Pay</span>
                         </a>
                       )}
-                      {assinatura.asaasSubscriptionId && (
+                      {(assinatura.syncpayIdentifier || assinatura.syncpaySubscriptionToken) && (
                         <button
                           type="button"
                           disabled={sincronizandoFatura}
-                          onClick={() => void verificarPagamentoAsaas()}
+                          onClick={() => void verificarPagamentoSyncPay(false)}
                           className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--paper)] px-3 text-xs font-semibold text-[var(--ink)] transition-colors duration-150 hover:bg-[var(--paper-2)] disabled:opacity-60"
                         >
                           <RefreshCw
@@ -1905,35 +1987,36 @@ export function Configuracoes({
                           </span>
                         </button>
                       )}
-                      {assinatura.asaasSubscriptionId && assinatura.status !== "cancelada" && (
-                        confirmandoCancelamento ? (
-                          <div className="inline-flex items-center gap-1.5">
+                      {(assinatura.syncpaySubscriptionToken || assinatura.status === "pendente") &&
+                        assinatura.status !== "cancelada" && (
+                          confirmandoCancelamento ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={processandoCobranca}
+                                onClick={() => void executarCancelamentoAssinatura()}
+                                className="h-8 rounded-md bg-rose-600 px-2.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
+                              >
+                                Confirmar cancelamento
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmandoCancelamento(false)}
+                                className="h-8 rounded-md px-2 text-xs text-[var(--ink-dim)] hover:text-[var(--ink)]"
+                              >
+                                Voltar
+                              </button>
+                            </div>
+                          ) : (
                             <button
                               type="button"
-                              disabled={processandoCobranca}
-                              onClick={() => void executarCancelamentoAssinatura()}
-                              className="h-8 rounded-md bg-rose-600 px-2.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
+                              onClick={() => setConfirmandoCancelamento(true)}
+                              className="h-8 rounded-md px-2.5 text-xs font-medium text-rose-600 hover:bg-rose-500/10"
                             >
-                              Confirmar cancelamento
+                              Cancelar assinatura
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmandoCancelamento(false)}
-                              className="h-8 rounded-md px-2 text-xs text-[var(--ink-dim)] hover:text-[var(--ink)]"
-                            >
-                              Voltar
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmandoCancelamento(true)}
-                            className="h-8 rounded-md px-2.5 text-xs font-medium text-rose-600 hover:bg-rose-500/10"
-                          >
-                            Cancelar assinatura
-                          </button>
-                        )
-                      )}
+                          )
+                        )}
                     </div>
                   </div>
                 )}
@@ -1992,10 +2075,10 @@ export function Configuracoes({
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <h3 className="text-base font-semibold text-[var(--ink)]">
-                      Assinar ou alterar plano (PIX, Boleto ou Cartão)
+                      Assinar ou alterar plano via Sync Pay
                     </h3>
                     <p className="mt-0.5 text-xs text-[var(--ink-dim)]">
-                      Cobrança segura processada pelo Asaas com nota, lembrete e liberação automática via webhook.
+                      PIX com QR Code direto na tela ou assinatura recorrente no Cartão de Crédito e PIX Automático.
                     </p>
                   </div>
 
@@ -2034,7 +2117,7 @@ export function Configuracoes({
                       assinatura.status === "ativa" &&
                       assinatura.plano === idPlano &&
                       assinatura.ciclo === cicloSelecionado &&
-                      Boolean(assinatura.asaasSubscriptionId);
+                      Boolean(assinatura.syncpayIdentifier || assinatura.syncpaySubscriptionToken);
 
                     return (
                       <div
@@ -2223,7 +2306,12 @@ export function Configuracoes({
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
           role="dialog"
           aria-modal="true"
-          onClick={() => !processandoCobranca && setModalCheckoutPlano(null)}
+          onClick={() => {
+            if (!processandoCobranca) {
+              setPixAtivo(null);
+              setModalCheckoutPlano(null);
+            }
+          }}
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -2232,131 +2320,248 @@ export function Configuracoes({
             <div className="flex items-center justify-between border-b border-[var(--border-soft)] px-5 py-4">
               <div>
                 <h2 className="text-base font-semibold">
-                  Assinar Plano {PRECOS_PLANOS[modalCheckoutPlano].nome}
+                  {pixAtivo
+                    ? `Pague com PIX · Plano ${pixAtivo.planoNome}`
+                    : `Assinar Plano ${PRECOS_PLANOS[modalCheckoutPlano].nome}`}
                 </h2>
                 <p className="text-xs text-[var(--ink-dim)] tabular-nums">
-                  {cicloSelecionado === "anual"
-                    ? `${brl(PRECOS_PLANOS[modalCheckoutPlano].anualTotal)}/ano (${brl(
-                        PRECOS_PLANOS[modalCheckoutPlano].anualEquivalenteMensal,
-                      )}/mês)`
-                    : `${brl(PRECOS_PLANOS[modalCheckoutPlano].mensal)}/mês`}
+                  {pixAtivo
+                    ? `Valor: ${brl(pixAtivo.valor)} · Liberação automática via Sync Pay`
+                    : cicloSelecionado === "anual"
+                      ? `${brl(PRECOS_PLANOS[modalCheckoutPlano].anualTotal)}/ano (${brl(
+                          PRECOS_PLANOS[modalCheckoutPlano].anualEquivalenteMensal,
+                        )}/mês)`
+                      : `${brl(PRECOS_PLANOS[modalCheckoutPlano].mensal)}/mês`}
                 </p>
               </div>
               <button
                 type="button"
                 disabled={processandoCobranca}
-                onClick={() => setModalCheckoutPlano(null)}
+                onClick={() => {
+                  setPixAtivo(null);
+                  setModalCheckoutPlano(null);
+                }}
                 className="text-[var(--ink-dim)] hover:text-[var(--ink)]"
               >
                 <X size={16} />
               </button>
             </div>
 
-            <form onSubmit={confirmarAssinaturaAsaas} className="space-y-4 p-5 text-xs">
-              <div className="grid grid-cols-2 gap-2 rounded-lg border border-[var(--border-soft)] bg-[var(--sidebar-bg)] p-1">
-                <button
-                  type="button"
-                  onClick={() => setCicloSelecionado("mensal")}
-                  className={`rounded-md py-1.5 font-medium ${
-                    cicloSelecionado === "mensal"
-                      ? "bg-[var(--paper)] font-semibold text-[var(--ink)] shadow-sm"
-                      : "text-[var(--ink-dim)]"
-                  }`}
-                >
-                  Ciclo Mensal
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCicloSelecionado("anual")}
-                  className={`rounded-md py-1.5 font-medium ${
-                    cicloSelecionado === "anual"
-                      ? "bg-[var(--paper)] font-semibold text-[var(--ink)] shadow-sm"
-                      : "text-[var(--ink-dim)]"
-                  }`}
-                >
-                  Ciclo Anual (-20%)
-                </button>
-              </div>
-
-              <label className="block space-y-1">
-                <span className="font-medium text-[var(--ink-dim)]">Nome ou Razão Social</span>
-                <input
-                  type="text"
-                  required
-                  value={nomePagador}
-                  onChange={(e) => setNomePagador(e.target.value)}
-                  placeholder="Nome completo ou razão social"
-                  className="h-9 w-full rounded-md border border-[var(--border-soft)] bg-[var(--paper)] px-3 text-sm text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none"
-                />
-              </label>
-
-              <label className="block space-y-1">
-                <span className="font-medium text-[var(--ink-dim)]">
-                  CPF ou CNPJ para emissão da fatura
-                </span>
-                <input
-                  type="text"
-                  required
-                  value={cpfCnpjPagador}
-                  onChange={(e) => setCpfCnpjPagador(formatarCpfCnpj(e.target.value))}
-                  placeholder="000.000.000-00 ou 00.000.000/0001-00"
-                  className="h-9 w-full rounded-md border border-[var(--border-soft)] bg-[var(--paper)] px-3 text-sm text-[var(--ink)] tabular-nums focus:border-[var(--accent)] focus:outline-none"
-                />
-              </label>
-
-              <label className="block space-y-1">
-                <span className="font-medium text-[var(--ink-dim)]">Forma de pagamento preferida</span>
-                <select
-                  value={formaPagamento}
-                  onChange={(e) => setFormaPagamento(e.target.value as FormaPagamentoAsaas)}
-                  className="h-9 w-full rounded-md border border-[var(--border-soft)] bg-[var(--paper)] px-3 text-sm text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none"
-                >
-                  <option value="PIX">PIX (liberação imediata)</option>
-                  <option value="CREDIT_CARD">Cartão de Crédito</option>
-                  <option value="BOLETO">Boleto Bancário</option>
-                  <option value="UNDEFINED">Escolher na página da fatura Asaas</option>
-                </select>
-              </label>
-
-              {erro && (
-                <div className="rounded-md border border-rose-500/30 bg-rose-500/10 p-2.5 text-xs font-medium text-rose-600">
-                  {erro}
+            {pixAtivo ? (
+              <div className="space-y-4 p-5 text-xs">
+                <div className="flex flex-col items-center rounded-xl border border-[var(--border-soft)] bg-[var(--sidebar-bg)] p-4 text-center">
+                  {pixAtivo.qr ? (
+                    <img
+                      src={pixAtivo.qr}
+                      alt="QR Code PIX Sync Pay"
+                      className="h-48 w-48 rounded-lg border border-black/10 bg-white p-2 shadow-sm"
+                    />
+                  ) : (
+                    <div className="flex h-36 w-36 items-center justify-center rounded-lg border border-[var(--border-soft)] bg-[var(--paper)]">
+                      <QrCode size={48} className="text-[var(--ink-dim)]" />
+                    </div>
+                  )}
+                  <p className="mt-3 font-semibold text-[var(--ink)]">
+                    Escaneie o QR Code no aplicativo do seu banco
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[var(--ink-dim)]">
+                    Assim que o pagamento for concluído, esta tela reconhece e ativa seu plano automaticamente.
+                  </p>
                 </div>
-              )}
 
-              <div className="flex items-center justify-between gap-2 border-t border-[var(--border-soft)] pt-4">
-                <span className="text-[11px] text-[var(--ink-dim)]">
-                  Ambiente seguro Asaas · TLS 1.3
-                </span>
-                <div className="flex gap-2">
+                <div className="space-y-1.5">
+                  <span className="font-medium text-[var(--ink-dim)]">PIX Copia e Cola</span>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      readOnly
+                      value={pixAtivo.code}
+                      onFocus={(e) => e.currentTarget.select()}
+                      className="h-9 flex-1 rounded-md border border-[var(--border-soft)] bg-[var(--sidebar-bg)] px-3 font-mono text-[11px] text-[var(--ink)] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void copiarCodigoPix(pixAtivo.code)}
+                      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-[var(--accent)] px-3.5 font-semibold text-[var(--on-accent)] transition-opacity duration-150 hover:opacity-90"
+                    >
+                      {pixCopiado ? <Check size={14} /> : <Copy size={14} />}
+                      <span>{pixCopiado ? "Copiado!" : "Copiar PIX"}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {erro && (
+                  <div className="rounded-md border border-rose-500/30 bg-rose-500/10 p-2.5 text-xs font-medium text-rose-600">
+                    {erro}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between gap-2 border-t border-[var(--border-soft)] pt-4">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--ink-dim)]">
+                    <Loader2 size={12} className="animate-spin" />
+                    Aguardando confirmação automática...
+                  </span>
                   <button
                     type="button"
-                    disabled={processandoCobranca}
-                    onClick={() => setModalCheckoutPlano(null)}
-                    className="h-9 rounded-md px-3 font-medium text-[var(--ink-dim)] hover:bg-[var(--paper-2)]"
+                    disabled={sincronizandoFatura}
+                    onClick={() => void verificarPagamentoSyncPay(false)}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--paper)] px-3.5 font-semibold text-[var(--ink)] hover:bg-[var(--paper-2)] disabled:opacity-60"
                   >
-                    Cancelar
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={processandoCobranca}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[var(--accent)] px-4 font-semibold text-[var(--on-accent)] hover:opacity-90 disabled:opacity-60"
-                  >
-                    {processandoCobranca ? (
-                      <>
-                        <Loader2 size={14} className="animate-spin" />
-                        <span>Gerando fatura...</span>
-                      </>
-                    ) : (
-                      <>
-                        <ExternalLink size={14} />
-                        <span>Gerar fatura segura</span>
-                      </>
-                    )}
+                    <RefreshCw size={13} className={sincronizandoFatura ? "animate-spin" : ""} />
+                    <span>{sincronizandoFatura ? "Verificando..." : "Já paguei"}</span>
                   </button>
                 </div>
               </div>
-            </form>
+            ) : (
+              <form onSubmit={confirmarCobrancaSyncPay} className="space-y-4 p-5 text-xs">
+                <div className="grid grid-cols-2 gap-2 rounded-lg border border-[var(--border-soft)] bg-[var(--sidebar-bg)] p-1">
+                  <button
+                    type="button"
+                    onClick={() => setCicloSelecionado("mensal")}
+                    className={`rounded-md py-1.5 font-medium ${
+                      cicloSelecionado === "mensal"
+                        ? "bg-[var(--paper)] font-semibold text-[var(--ink)] shadow-sm"
+                        : "text-[var(--ink-dim)]"
+                    }`}
+                  >
+                    Ciclo Mensal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCicloSelecionado("anual")}
+                    className={`rounded-md py-1.5 font-medium ${
+                      cicloSelecionado === "anual"
+                        ? "bg-[var(--paper)] font-semibold text-[var(--ink)] shadow-sm"
+                        : "text-[var(--ink-dim)]"
+                    }`}
+                  >
+                    Ciclo Anual (-20%)
+                  </button>
+                </div>
+
+                <div className="space-y-1.5">
+                  <span className="font-medium text-[var(--ink-dim)]">Como deseja pagar na Sync Pay?</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setFormaPagamento("PIX")}
+                      className={`flex flex-col items-start gap-1 rounded-lg border p-2.5 text-left transition-colors duration-150 ${
+                        formaPagamento === "PIX"
+                          ? "border-[var(--accent)] bg-[var(--sidebar-bg)]"
+                          : "border-[var(--border-soft)] bg-[var(--paper)] hover:border-[var(--border-strong)]"
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--ink)]">
+                        <QrCode size={14} style={{ color: "var(--accent-text)" }} />
+                        PIX na Tela
+                      </span>
+                      <span className="text-[11px] text-[var(--ink-dim)]">
+                        QR Code e Copia e Cola imediato
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setFormaPagamento("RECORRENTE")}
+                      className={`flex flex-col items-start gap-1 rounded-lg border p-2.5 text-left transition-colors duration-150 ${
+                        formaPagamento === "RECORRENTE"
+                          ? "border-[var(--accent)] bg-[var(--sidebar-bg)]"
+                          : "border-[var(--border-soft)] bg-[var(--paper)] hover:border-[var(--border-strong)]"
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--ink)]">
+                        <CreditCard size={14} style={{ color: "var(--accent-text)" }} />
+                        Cartão / PIX Auto
+                      </span>
+                      <span className="text-[11px] text-[var(--ink-dim)]">
+                        Assinatura recorrente Sync Pay
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                <label className="block space-y-1">
+                  <span className="font-medium text-[var(--ink-dim)]">Nome ou Razão Social</span>
+                  <input
+                    type="text"
+                    required
+                    value={nomePagador}
+                    onChange={(e) => setNomePagador(e.target.value)}
+                    placeholder="Nome completo ou razão social"
+                    className="h-9 w-full rounded-md border border-[var(--border-soft)] bg-[var(--paper)] px-3 text-sm text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none"
+                  />
+                </label>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block space-y-1">
+                    <span className="font-medium text-[var(--ink-dim)]">CPF ou CNPJ</span>
+                    <input
+                      type="text"
+                      required
+                      value={cpfCnpjPagador}
+                      onChange={(e) => setCpfCnpjPagador(formatarCpfCnpj(e.target.value))}
+                      placeholder="000.000.000-00"
+                      className="h-9 w-full rounded-md border border-[var(--border-soft)] bg-[var(--paper)] px-3 text-sm text-[var(--ink)] tabular-nums focus:border-[var(--accent)] focus:outline-none"
+                    />
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="font-medium text-[var(--ink-dim)]">WhatsApp / Telefone</span>
+                    <input
+                      type="text"
+                      value={telefonePagador}
+                      onChange={(e) => setTelefonePagador(formatarTelefoneBr(e.target.value))}
+                      placeholder="(11) 99999-9999"
+                      className="h-9 w-full rounded-md border border-[var(--border-soft)] bg-[var(--paper)] px-3 text-sm text-[var(--ink)] tabular-nums focus:border-[var(--accent)] focus:outline-none"
+                    />
+                  </label>
+                </div>
+
+                {erro && (
+                  <div className="rounded-md border border-rose-500/30 bg-rose-500/10 p-2.5 text-xs font-medium text-rose-600">
+                    {erro}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between gap-2 border-t border-[var(--border-soft)] pt-4">
+                  <span className="text-[11px] text-[var(--ink-dim)]">
+                    Processado via Sync Pay · TLS 1.3
+                  </span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={processandoCobranca}
+                      onClick={() => setModalCheckoutPlano(null)}
+                      className="h-9 rounded-md px-3 font-medium text-[var(--ink-dim)] hover:bg-[var(--paper-2)]"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={processandoCobranca}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[var(--accent)] px-4 font-semibold text-[var(--on-accent)] hover:opacity-90 disabled:opacity-60"
+                    >
+                      {processandoCobranca ? (
+                        <>
+                          <Loader2 size={14} className="animate-spin" />
+                          <span>Processando...</span>
+                        </>
+                      ) : formaPagamento === "PIX" ? (
+                        <>
+                          <QrCode size={14} />
+                          <span>Gerar QR Code PIX</span>
+                        </>
+                      ) : (
+                        <>
+                          <ExternalLink size={14} />
+                          <span>Ir para checkout Sync Pay</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}

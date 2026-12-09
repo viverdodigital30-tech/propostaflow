@@ -334,16 +334,21 @@ alter table public.membros_equipe force row level security;
 alter table public.perfis_conta force row level security;
 
 
--- 11. ASSINATURAS E COBRANÇA RECORRENTE (ASAAS) -------------------------------
+-- 11. ASSINATURAS E COBRANÇA RECORRENTE (SYNC PAY) ----------------------------
 create table if not exists public.assinaturas_conta (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null unique references auth.users (id) on delete cascade,
+  provedor text not null default 'syncpay',
   plano text not null default 'gratis' check (plano in ('gratis', 'starter', 'pro', 'enterprise')),
   ciclo text not null default 'mensal' check (ciclo in ('mensal', 'anual')),
   status text not null default 'trial' check (status in ('trial', 'pendente', 'ativa', 'atrasada', 'cancelada')),
   cpf_cnpj text not null default '',
-  asaas_customer_id text,
-  asaas_subscription_id text,
+  telefone text not null default '',
+  syncpay_identifier text,
+  syncpay_plan_token text,
+  syncpay_subscription_token text,
+  syncpay_pix_code text,
+  syncpay_pix_qr text,
   ultima_fatura_url text,
   valor numeric(12,2) not null default 0,
   proximo_vencimento date,
@@ -362,3 +367,18 @@ create policy "assinaturas_conta_owner_select"
   for select
   to authenticated
   using ((select auth.uid()) = owner_id);
+
+create table if not exists public.syncpay_planos_cache (
+  chave text primary key,
+  plano text not null,
+  ciclo text not null,
+  valor numeric(12,2) not null,
+  periodicidade_dias integer not null,
+  plan_token text not null,
+  checkout_url text not null,
+  criado_em timestamptz not null default now()
+);
+
+alter table public.syncpay_planos_cache enable row level security;
+alter table public.syncpay_planos_cache force row level security;
+revoke all on public.syncpay_planos_cache from public, anon, authenticated;

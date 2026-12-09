@@ -253,16 +253,21 @@ export type EventoProposta = {
 export type PlanoConta = "gratis" | "starter" | "pro" | "enterprise";
 export type CicloAssinatura = "mensal" | "anual";
 export type StatusAssinatura = "trial" | "pendente" | "ativa" | "atrasada" | "cancelada";
-export type FormaPagamentoAsaas = "PIX" | "CREDIT_CARD" | "BOLETO" | "UNDEFINED";
+export type FormaPagamentoSyncPay = "PIX" | "RECORRENTE";
 
 export type AssinaturaConta = {
   id?: string;
+  provedor?: string;
   plano: PlanoConta;
   ciclo: CicloAssinatura;
   status: StatusAssinatura;
   cpfCnpj: string;
-  asaasCustomerId?: string;
-  asaasSubscriptionId?: string;
+  telefone?: string;
+  syncpayIdentifier?: string;
+  syncpayPlanToken?: string;
+  syncpaySubscriptionToken?: string;
+  syncpayPixCode?: string;
+  syncpayPixQr?: string;
   ultimaFaturaUrl?: string;
   valor: number;
   proximoVencimento?: string | null;

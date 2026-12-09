@@ -2,7 +2,7 @@ import { supabase } from "./supabase";
 import type {
   AssinaturaConta,
   CicloAssinatura,
-  FormaPagamentoAsaas,
+  FormaPagamentoSyncPay,
   PlanoConta,
   StatusAssinatura,
 } from "./tipos";
@@ -124,6 +124,7 @@ export function mapearAssinaturaBanco(
   if (!row) {
     if (diasTrial > 0) {
       return {
+        provedor: "syncpay",
         plano: "pro",
         ciclo: "mensal",
         status: "trial",
@@ -133,6 +134,7 @@ export function mapearAssinaturaBanco(
       };
     }
     return {
+      provedor: "syncpay",
       plano: "gratis",
       ciclo: "mensal",
       status: "ativa",
@@ -144,12 +146,19 @@ export function mapearAssinaturaBanco(
 
   return {
     id: String(row.id || ""),
+    provedor: row.provedor ? String(row.provedor) : "syncpay",
     plano: (row.plano as PlanoConta) || "gratis",
     ciclo: (row.ciclo as CicloAssinatura) || "mensal",
     status: (row.status as StatusAssinatura) || "trial",
     cpfCnpj: String(row.cpf_cnpj || ""),
-    asaasCustomerId: row.asaas_customer_id ? String(row.asaas_customer_id) : undefined,
-    asaasSubscriptionId: row.asaas_subscription_id ? String(row.asaas_subscription_id) : undefined,
+    telefone: row.telefone ? String(row.telefone) : "",
+    syncpayIdentifier: row.syncpay_identifier ? String(row.syncpay_identifier) : undefined,
+    syncpayPlanToken: row.syncpay_plan_token ? String(row.syncpay_plan_token) : undefined,
+    syncpaySubscriptionToken: row.syncpay_subscription_token
+      ? String(row.syncpay_subscription_token)
+      : undefined,
+    syncpayPixCode: row.syncpay_pix_code ? String(row.syncpay_pix_code) : undefined,
+    syncpayPixQr: row.syncpay_pix_qr ? String(row.syncpay_pix_qr) : undefined,
     ultimaFaturaUrl: row.ultima_fatura_url ? String(row.ultima_fatura_url) : undefined,
     valor: Number(row.valor || 0),
     proximoVencimento: row.proximo_vencimento ? String(row.proximo_vencimento) : null,
@@ -181,10 +190,10 @@ export function rotuloPlanoTopbar(assinatura: AssinaturaConta): string {
     return "Plano Grátis";
   }
   if (assinatura.status === "pendente") {
-    return `Fatura ${assinatura.plano === "pro" ? "Pro" : "Starter"} pendente`;
+    return `Pagamento ${assinatura.plano === "pro" ? "Pro" : "Starter"} pendente`;
   }
   if (assinatura.status === "atrasada") {
-    return "Fatura em atraso";
+    return "Pagamento em atraso";
   }
   if (assinatura.status === "trial" && (assinatura.diasRestantesTrial ?? 0) > 0) {
     return `Avaliação Pro · ${assinatura.diasRestantesTrial}d`;
@@ -205,6 +214,14 @@ export function formatarCpfCnpj(valor: string): string {
     .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
     .replace(/\.(\d{3})(\d)/, ".$1/$2")
     .replace(/(\d{4})(\d)/, "$1-$2");
+}
+
+export function formatarTelefoneBr(valor: string): string {
+  const d = valor.replace(/\D/g, "").slice(0, 11);
+  if (d.length <= 2) return d;
+  if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+  if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
 }
 
 export async function obterAssinaturaConta(contaCriadaEm?: string): Promise<AssinaturaConta> {
@@ -231,18 +248,22 @@ async function extrairErroInvoke(error: any, data: any): Promise<{ erro: string;
       // ignora
     }
   }
-  return { erro: error?.message || "Não foi possível comunicar com o servidor de cobrança." };
+  return { erro: error?.message || "Não foi possível comunicar com o servidor da Sync Pay." };
 }
 
-export async function criarAssinaturaAsaas(params: {
+export async function criarCobrancaSyncPay(params: {
   plano: "starter" | "pro";
   ciclo: CicloAssinatura;
   cpfCnpj: string;
   nome: string;
-  formaPagamento: FormaPagamentoAsaas;
+  telefone: string;
+  formaPagamento: FormaPagamentoSyncPay;
   contaCriadaEm?: string;
 }): Promise<{
   ok: boolean;
+  modo?: "pix" | "recorrente";
+  pixCode?: string;
+  pixQr?: string;
   faturaUrl?: string;
   assinatura?: AssinaturaConta;
   erro?: string;
@@ -251,13 +272,14 @@ export async function criarAssinaturaAsaas(params: {
   if (!supabase) {
     return { ok: false, erro: "Conexão com o banco de dados indisponível." };
   }
-  const { data, error } = await supabase.functions.invoke("asaas-cobranca", {
+  const { data, error } = await supabase.functions.invoke("syncpay-cobranca", {
     body: {
       acao: "assinar",
       plano: params.plano,
       ciclo: params.ciclo,
       cpfCnpj: params.cpfCnpj,
       nome: params.nome,
+      telefone: params.telefone,
       formaPagamento: params.formaPagamento,
     },
   });
@@ -269,12 +291,15 @@ export async function criarAssinaturaAsaas(params: {
 
   return {
     ok: true,
+    modo: data.modo === "recorrente" ? "recorrente" : "pix",
+    pixCode: data.pixCode ? String(data.pixCode) : undefined,
+    pixQr: data.pixQr ? String(data.pixQr) : undefined,
     faturaUrl: data.faturaUrl ? String(data.faturaUrl) : undefined,
     assinatura: mapearAssinaturaBanco(data.assinatura, params.contaCriadaEm),
   };
 }
 
-export async function sincronizarAssinaturaAsaas(contaCriadaEm?: string): Promise<{
+export async function sincronizarCobrancaSyncPay(contaCriadaEm?: string): Promise<{
   ok: boolean;
   pago?: boolean;
   assinatura?: AssinaturaConta;
@@ -284,7 +309,7 @@ export async function sincronizarAssinaturaAsaas(contaCriadaEm?: string): Promis
   if (!supabase) {
     return { ok: false, erro: "Conexão indisponível." };
   }
-  const { data, error } = await supabase.functions.invoke("asaas-cobranca", {
+  const { data, error } = await supabase.functions.invoke("syncpay-cobranca", {
     body: { acao: "sincronizar" },
   });
 
@@ -300,7 +325,7 @@ export async function sincronizarAssinaturaAsaas(contaCriadaEm?: string): Promis
   };
 }
 
-export async function cancelarAssinaturaAsaas(contaCriadaEm?: string): Promise<{
+export async function cancelarAssinaturaSyncPay(contaCriadaEm?: string): Promise<{
   ok: boolean;
   assinatura?: AssinaturaConta;
   erro?: string;
@@ -308,7 +333,7 @@ export async function cancelarAssinaturaAsaas(contaCriadaEm?: string): Promise<{
   if (!supabase) {
     return { ok: false, erro: "Conexão indisponível." };
   }
-  const { data, error } = await supabase.functions.invoke("asaas-cobranca", {
+  const { data, error } = await supabase.functions.invoke("syncpay-cobranca", {
     body: { acao: "cancelar" },
   });
 
