@@ -60,7 +60,9 @@ async function obterTokenSyncPay(clientId: string, clientSecret: string): Promis
   });
 
   const json = await resp.json().catch(() => ({}));
-  const accessToken = String(json?.access_token || json?.data?.access_token || "").trim();
+  const accessToken = String(
+    json?.access_token || json?.token || json?.data?.access_token || json?.data?.token || "",
+  ).trim();
   if (!resp.ok || !accessToken) {
     const msg =
       json?.message ||
@@ -290,6 +292,10 @@ Deno.serve(async (req: Request) => {
     const valor = ciclo === "anual" ? infoPlano.anual : infoPlano.mensal;
     const diasCiclo = ciclo === "anual" ? 365 : 30;
     const descricao = `PropostaFlow - Plano ${infoPlano.nome} (${ciclo === "anual" ? "Anual" : "Mensal"})`;
+    const contaVipProprietario =
+      atual?.status === "ativa" &&
+      atual?.plano === "pro" &&
+      Number(atual?.valor || 0) === 0;
 
     // MODO A: PIX DIRETO NA TELA (QR CODE + COPIA E COLA VIA /cash-in)
     if (forma === "PIX") {
@@ -309,14 +315,18 @@ Deno.serve(async (req: Request) => {
       const pixCode = String(
         cashIn.json?.pix_code ||
           cashIn.json?.data?.pix_code ||
+          cashIn.json?.brcode ||
+          cashIn.json?.data?.brcode ||
           cashIn.json?.qrcode ||
           cashIn.json?.data?.qrcode ||
+          cashIn.json?.qr_code_text ||
           "",
       ).trim();
       const identifier = String(
         cashIn.json?.identifier ||
           cashIn.json?.data?.identifier ||
           cashIn.json?.reference_id ||
+          cashIn.json?.data?.reference_id ||
           "",
       ).trim();
 
@@ -339,12 +349,12 @@ Deno.serve(async (req: Request) => {
           {
             owner_id: user.id,
             provedor: "syncpay",
-            plano: planoId,
-            ciclo,
-            status: "pendente",
+            plano: contaVipProprietario ? "pro" : planoId,
+            ciclo: contaVipProprietario ? atual.ciclo : ciclo,
+            status: contaVipProprietario ? "ativa" : "pendente",
             cpf_cnpj: cpfCnpj,
             telefone: telefoneFinal,
-            valor,
+            valor: contaVipProprietario ? 0 : valor,
             syncpay_identifier: identifier || null,
             syncpay_pix_code: pixCode,
             syncpay_pix_qr: pixQr,
@@ -431,12 +441,12 @@ Deno.serve(async (req: Request) => {
         {
           owner_id: user.id,
           provedor: "syncpay",
-          plano: planoId,
-          ciclo,
-          status: "pendente",
+          plano: contaVipProprietario ? "pro" : planoId,
+          ciclo: contaVipProprietario ? atual.ciclo : ciclo,
+          status: contaVipProprietario ? "ativa" : "pendente",
           cpf_cnpj: cpfCnpj,
           telefone: telefoneFinal,
-          valor,
+          valor: contaVipProprietario ? 0 : valor,
           syncpay_plan_token: planToken,
           syncpay_pix_code: null,
           syncpay_pix_qr: null,
