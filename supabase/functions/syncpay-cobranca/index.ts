@@ -8,12 +8,15 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+type PlanoPagoId = "starter" | "pro" | "enterprise";
+
 const TABELA_PRECOS: Record<
-  "starter" | "pro",
+  PlanoPagoId,
   { nome: string; mensal: number; anual: number }
 > = {
   starter: { nome: "Starter", mensal: 97.0, anual: 924.0 },
   pro: { nome: "Pro", mensal: 249.0, anual: 2388.0 },
+  enterprise: { nome: "Enterprise", mensal: 649.0, anual: 6588.0 },
 };
 
 const STATUS_PAGOS = new Set([
@@ -113,7 +116,7 @@ async function gerarQrSvgDataUrl(pixCode: string): Promise<string> {
 async function obterOuCriarPlanoSyncPay(
   syncToken: string,
   supabaseAdmin: any,
-  planoId: "starter" | "pro",
+  planoId: PlanoPagoId,
   ciclo: "mensal" | "anual",
 ): Promise<{ ok: boolean; planToken: string; checkoutUrl: string; erro?: string }> {
   const infoPlano = TABELA_PRECOS[planoId];
@@ -252,11 +255,13 @@ async function obterOuCriarPlanoSyncPay(
 }
 
 async function garantirCatalogoCompletoSyncPay(syncToken: string, supabaseAdmin: any) {
-  const combinacoes: { plano: "starter" | "pro"; ciclo: "mensal" | "anual" }[] = [
+  const combinacoes: { plano: PlanoPagoId; ciclo: "mensal" | "anual" }[] = [
     { plano: "starter", ciclo: "mensal" },
     { plano: "starter", ciclo: "anual" },
     { plano: "pro", ciclo: "mensal" },
     { plano: "pro", ciclo: "anual" },
+    { plano: "enterprise", ciclo: "mensal" },
+    { plano: "enterprise", ciclo: "anual" },
   ];
 
   const resultados: Record<string, string> = {};
@@ -429,7 +434,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // AÇÃO 3: GERAR COBRANÇA PIX OU ASSINATURA RECORRENTE NA SYNC PAY
-    const planoId = String(body.plano || "starter").toLowerCase() as "starter" | "pro";
+    const planoId = String(body.plano || "starter").toLowerCase() as PlanoPagoId;
     if (!TABELA_PRECOS[planoId]) {
       return new Response(JSON.stringify({ ok: false, erro: "Plano selecionado inválido." }), {
         status: 400,

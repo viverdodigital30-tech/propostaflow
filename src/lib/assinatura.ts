@@ -66,11 +66,21 @@ export const COTAS_POR_PLANO: Record<PlanoConta, CotasPlano> = {
   },
 };
 
+export type PlanoPago = "starter" | "pro" | "enterprise";
+
+export const WHATSAPP_COMERCIAL_DIGITOS = "5511914962070";
+export const WHATSAPP_COMERCIAL_EXIBICAO = "(11) 91496-2070";
+
+export function gerarLinkWhatsApp(mensagem: string): string {
+  return `https://wa.me/${WHATSAPP_COMERCIAL_DIGITOS}?text=${encodeURIComponent(mensagem)}`;
+}
+
 export const PRECOS_PLANOS: Record<
-  "starter" | "pro",
+  PlanoPago,
   {
     nome: string;
     destaque: string;
+    rotuloDescontoAnual: string;
     mensal: number;
     anualTotal: number;
     anualEquivalenteMensal: number;
@@ -80,6 +90,7 @@ export const PRECOS_PLANOS: Record<
   starter: {
     nome: "Starter",
     destaque: "Essencial para equipes enxutas",
+    rotuloDescontoAnual: "-20%",
     mensal: 97,
     anualTotal: 924,
     anualEquivalenteMensal: 77,
@@ -94,6 +105,7 @@ export const PRECOS_PLANOS: Record<
   pro: {
     nome: "Pro",
     destaque: "Mais escolhido · Operação completa",
+    rotuloDescontoAnual: "-20%",
     mensal: 249,
     anualTotal: 2388,
     anualEquivalenteMensal: 199,
@@ -103,6 +115,21 @@ export const PRECOS_PLANOS: Record<
       "White Label sem selo PropostaFlow",
       "Alçada de aprovação interna e auditoria",
       "500 gerações com IA e diagnóstico do funil",
+    ],
+  },
+  enterprise: {
+    nome: "Enterprise",
+    destaque: "Corporativo · Escala & SLA",
+    rotuloDescontoAnual: "-15%",
+    mensal: 649,
+    anualTotal: 6588,
+    anualEquivalenteMensal: 549,
+    recursos: [
+      "Até 30 áreas de trabalho e 200 membros",
+      "5.000 propostas, 5.000 clientes e 2.000 itens",
+      "White Label com domínio próprio (CNAME)",
+      "Exportação dedicada de auditoria LGPD / DPO",
+      "Implantação assistida e suporte prioritário",
     ],
   },
 };
@@ -190,7 +217,13 @@ export function rotuloPlanoTopbar(assinatura: AssinaturaConta): string {
     return "Plano Grátis";
   }
   if (assinatura.status === "pendente") {
-    return `Pagamento ${assinatura.plano === "pro" ? "Pro" : "Starter"} pendente`;
+    const nome =
+      assinatura.plano === "enterprise"
+        ? "Enterprise"
+        : assinatura.plano === "pro"
+          ? "Pro"
+          : "Starter";
+    return `Pagamento ${nome} pendente`;
   }
   if (assinatura.status === "atrasada") {
     return "Pagamento em atraso";
@@ -252,7 +285,7 @@ async function extrairErroInvoke(error: any, data: any): Promise<{ erro: string;
 }
 
 export async function criarCobrancaSyncPay(params: {
-  plano: "starter" | "pro";
+  plano: PlanoPago;
   ciclo: CicloAssinatura;
   cpfCnpj: string;
   nome: string;

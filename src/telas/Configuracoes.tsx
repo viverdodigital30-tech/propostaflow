@@ -13,6 +13,7 @@ import {
   Layers,
   Loader2,
   MapPin,
+  MessageCircle,
   Palette,
   Plus,
   QrCode,
@@ -40,6 +41,8 @@ import {
   formatarCpfCnpj,
   formatarTelefoneBr,
   garantirPlanosSyncPay,
+  gerarLinkWhatsApp,
+  type PlanoPago,
   PRECOS_PLANOS,
   rotuloPlanoTopbar,
   sincronizarCobrancaSyncPay,
@@ -220,7 +223,7 @@ export function Configuracoes({
   const [cicloSelecionado, setCicloSelecionado] = useState<CicloAssinatura>(
     assinatura.ciclo || "anual",
   );
-  const [modalCheckoutPlano, setModalCheckoutPlano] = useState<"starter" | "pro" | null>(null);
+  const [modalCheckoutPlano, setModalCheckoutPlano] = useState<PlanoPago | null>(null);
   const [nomePagador, setNomePagador] = useState(
     perfil.nomeExibicao || empresa.nome || "",
   );
@@ -554,7 +557,7 @@ export function Configuracoes({
     notificarSucesso(`Código "${codigoPromo.trim().toUpperCase()}" vinculado à conta.`);
   };
 
-  const abrirCheckoutPlano = (plano: "starter" | "pro", cicloEscolhido?: CicloAssinatura) => {
+  const abrirCheckoutPlano = (plano: PlanoPago, cicloEscolhido?: CicloAssinatura) => {
     setErro("");
     setPixAtivo(null);
     setPixCopiado(false);
@@ -579,7 +582,12 @@ export function Configuracoes({
     if (!assinatura.syncpayPixCode) return;
     setErro("");
     setPixCopiado(false);
-    const planoRef = assinatura.plano === "pro" ? "pro" : "starter";
+    const planoRef: PlanoPago =
+      assinatura.plano === "enterprise"
+        ? "enterprise"
+        : assinatura.plano === "pro"
+          ? "pro"
+          : "starter";
     setModalCheckoutPlano(planoRef);
     setPixAtivo({
       code: assinatura.syncpayPixCode,
@@ -2118,8 +2126,8 @@ export function Configuracoes({
                   </div>
                 </div>
 
-                <div className="mt-5 grid gap-4 md:grid-cols-2">
-                  {(["starter", "pro"] as const).map((idPlano) => {
+                <div className="mt-5 grid gap-4 lg:grid-cols-3">
+                  {(["starter", "pro", "enterprise"] as const).map((idPlano) => {
                     const info = PRECOS_PLANOS[idPlano];
                     const precoMensalExibido =
                       cicloSelecionado === "anual" ? info.anualEquivalenteMensal : info.mensal;
@@ -2154,7 +2162,9 @@ export function Configuracoes({
                               className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
                                 idPlano === "pro"
                                   ? "bg-amber-500/15 text-amber-600"
-                                  : "bg-[var(--paper-2)] text-[var(--ink-dim)]"
+                                  : idPlano === "enterprise"
+                                    ? "bg-emerald-500/15 text-emerald-600"
+                                    : "bg-[var(--paper-2)] text-[var(--ink-dim)]"
                               }`}
                             >
                               {info.destaque}
@@ -2169,8 +2179,8 @@ export function Configuracoes({
                           </div>
                           <p className="mt-0.5 text-[11px] text-[var(--ink-dim)] tabular-nums">
                             {cicloSelecionado === "anual"
-                              ? `No anual (${brl(info.anualTotal)}/ano) · ou ${brl(info.mensal)}/mês no plano mensal`
-                              : `Renovação mensal sem fidelidade · ou ${brl(info.anualEquivalenteMensal)}/mês no anual (-20%)`}
+                              ? `No anual (${brl(info.anualTotal)}/ano) · ou ${brl(info.mensal)}/mês no mensal`
+                              : `Renovação mensal sem fidelidade · ou ${brl(info.anualEquivalenteMensal)}/mês no anual (${info.rotuloDescontoAnual})`}
                           </p>
 
                           <ul className="mt-4 space-y-2 text-xs text-[var(--ink)]">
@@ -2187,41 +2197,57 @@ export function Configuracoes({
                           </ul>
                         </div>
 
-                        <div className="mt-5 grid gap-2 sm:grid-cols-2">
-                          <button
-                            type="button"
-                            disabled={mensalJaAtivo}
-                            onClick={() => abrirCheckoutPlano(idPlano, "mensal")}
-                            className={`inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-md px-3 text-xs font-semibold tabular-nums transition-opacity duration-150 ${
-                              mensalJaAtivo
-                                ? "cursor-default border border-emerald-500/30 bg-emerald-500/10 text-emerald-600"
-                                : "border border-[var(--border-strong)] bg-[var(--paper)] text-[var(--ink)] hover:opacity-90"
-                            }`}
-                          >
-                            <span>
-                              {mensalJaAtivo
-                                ? "Mensal ativo"
-                                : `Mensal · ${brl(info.mensal)}`}
-                            </span>
-                          </button>
+                        <div className="mt-5 space-y-2">
+                          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                            <button
+                              type="button"
+                              disabled={mensalJaAtivo}
+                              onClick={() => abrirCheckoutPlano(idPlano, "mensal")}
+                              className={`inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-md px-2.5 text-xs font-semibold tabular-nums transition-opacity duration-150 ${
+                                mensalJaAtivo
+                                  ? "cursor-default border border-emerald-500/30 bg-emerald-500/10 text-emerald-600"
+                                  : "border border-[var(--border-strong)] bg-[var(--paper)] text-[var(--ink)] hover:opacity-90"
+                              }`}
+                            >
+                              <span>
+                                {mensalJaAtivo
+                                  ? "Mensal ativo"
+                                  : `Mensal · ${brl(info.mensal)}`}
+                              </span>
+                            </button>
 
-                          <button
-                            type="button"
-                            disabled={anualJaAtivo}
-                            onClick={() => abrirCheckoutPlano(idPlano, "anual")}
-                            className={`inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-md px-3 text-xs font-semibold tabular-nums transition-opacity duration-150 ${
-                              anualJaAtivo
-                                ? "cursor-default border border-emerald-500/30 bg-emerald-500/10 text-emerald-600"
-                                : "bg-[var(--accent)] text-[var(--on-accent)] hover:opacity-90"
-                            }`}
-                          >
-                            <CreditCard size={13} />
-                            <span>
-                              {anualJaAtivo
-                                ? "Anual ativo"
-                                : `Anual (-20%) · ${brl(info.anualEquivalenteMensal)}/mês`}
-                            </span>
-                          </button>
+                            <button
+                              type="button"
+                              disabled={anualJaAtivo}
+                              onClick={() => abrirCheckoutPlano(idPlano, "anual")}
+                              className={`inline-flex h-9 w-full items-center justify-center gap-1 rounded-md px-2.5 text-xs font-semibold tabular-nums transition-opacity duration-150 ${
+                                anualJaAtivo
+                                  ? "cursor-default border border-emerald-500/30 bg-emerald-500/10 text-emerald-600"
+                                  : "bg-[var(--accent)] text-[var(--on-accent)] hover:opacity-90"
+                              }`}
+                            >
+                              <CreditCard size={12} className="shrink-0" />
+                              <span>
+                                {anualJaAtivo
+                                  ? "Anual ativo"
+                                  : `Anual · ${brl(info.anualEquivalenteMensal)}/mês`}
+                              </span>
+                            </button>
+                          </div>
+
+                          {idPlano === "enterprise" && (
+                            <a
+                              href={gerarLinkWhatsApp(
+                                `Olá! Sou da empresa ${empresa.nome} e quero falar com um consultor sobre o Plano Enterprise do PropostaFlow.`,
+                              )}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-emerald-600/30 bg-emerald-600/10 px-3 text-xs font-semibold text-emerald-700 transition-colors duration-150 hover:bg-emerald-600/15"
+                            >
+                              <MessageCircle size={13} />
+                              <span>Falar com consultor no WhatsApp</span>
+                            </a>
+                          )}
                         </div>
                       </div>
                     );
@@ -2480,7 +2506,8 @@ export function Configuracoes({
                       }`}
                     >
                       <span className="font-semibold text-[var(--ink)]">
-                        Anual (-20%) · {brl(PRECOS_PLANOS[modalCheckoutPlano].anualEquivalenteMensal)}/mês
+                        Anual ({PRECOS_PLANOS[modalCheckoutPlano].rotuloDescontoAnual}) ·{" "}
+                        {brl(PRECOS_PLANOS[modalCheckoutPlano].anualEquivalenteMensal)}/mês
                       </span>
                       <span className="text-[11px] text-[var(--ink-dim)]">
                         {brl(PRECOS_PLANOS[modalCheckoutPlano].anualTotal)} cobrado 1x ao ano

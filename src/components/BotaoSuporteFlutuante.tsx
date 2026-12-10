@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { BookOpen, EyeOff, HelpCircle, Keyboard, Sparkles, X } from "lucide-react";
+import { BookOpen, EyeOff, HelpCircle, Keyboard, MessageCircle, Sparkles, X } from "lucide-react";
+import { gerarLinkWhatsApp } from "../lib/assinatura";
 import type { AbaWorkspace } from "./LayoutWorkspace";
 
 type Props = {
@@ -79,6 +80,16 @@ export function BotaoSuporteFlutuante({ oculto, onIrParaAba, onOcultar }: Props)
                 <BookOpen size={13} />
                 <span>Abrir Central de Ajuda</span>
               </button>
+
+              <a
+                href={gerarLinkWhatsApp("Olá! Preciso de suporte no painel do PropostaFlow.")}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-emerald-600/30 bg-emerald-600/10 px-3 font-semibold text-emerald-700 hover:bg-emerald-600/15"
+              >
+                <MessageCircle size={13} />
+                <span>Suporte via WhatsApp</span>
+              </a>
 
               {!oculto && (
                 <button

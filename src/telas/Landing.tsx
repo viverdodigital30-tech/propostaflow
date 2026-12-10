@@ -35,6 +35,8 @@ import {
   KanbanPipelineMockup,
   QuatroAbasCriacaoMockup,
 } from "../components/landing/MockupsLanding";
+import { ChatAtendimentoLanding } from "../components/landing/ChatAtendimentoLanding";
+import { gerarLinkWhatsApp } from "../lib/assinatura";
 import { LogoPropostaFlow } from "../components/LogoPropostaFlow";
 
 type Props = {
@@ -140,7 +142,7 @@ const PLANOS = [
     subtitulo: "Para grupos empresariais que demandam volumes sob medida, SLA dedicado e domínio próprio.",
     mensal: "R$ 649",
     anual: "R$ 549",
-    detalheCiclo: "Cobrança anual corporativa",
+    detalheCiclo: "R$ 6.588 cobrado anualmente",
     destaqueLaranja: false,
     cta: "Falar com consultor",
     estiloBotao: "dark" as const,
@@ -244,7 +246,6 @@ export function Landing({ logado, onIrParaApp }: Props) {
   const [visaoPlano, setVisaoPlano] = useState<"limites" | "recursos">("limites");
   const [faqAberta, setFaqAberta] = useState<number | null>(0);
   const [docLegal, setDocLegal] = useState<DocLegal>(null);
-  const [chatAberto, setChatAberto] = useState(false);
 
   // Typewriter state
   const [termoIdx, setTermoIdx] = useState(0);
@@ -948,25 +949,38 @@ export function Landing({ logado, onIrParaApp }: Props) {
                         </p>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => onIrParaApp("criar")}
-                        className={`mt-5 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl text-xs font-bold transition-opacity duration-150 hover:opacity-90 ${
-                          plano.estiloBotao === "orange"
-                            ? "bg-orange-500 text-white shadow-sm"
-                            : plano.estiloBotao === "brand"
-                              ? "bg-[#0284c7] text-white shadow-sm"
-                              : plano.estiloBotao === "dark"
-                                ? "bg-[#0A1124] text-white"
+                      {plano.nome === "Enterprise" ? (
+                        <a
+                          href={gerarLinkWhatsApp(
+                            `Olá! Tenho interesse no Plano Enterprise (${
+                              ciclo === "anual" ? "Anual - R$ 549/mês" : "Mensal - R$ 649/mês"
+                            }) do PropostaFlow e gostaria de falar com um consultor.`,
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-5 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[#0A1124] text-xs font-bold text-white transition-opacity duration-150 hover:opacity-90"
+                        >
+                          <MessageCircle size={13} />
+                          <span>{plano.cta}</span>
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => onIrParaApp("criar")}
+                          className={`mt-5 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl text-xs font-bold transition-opacity duration-150 hover:opacity-90 ${
+                            plano.estiloBotao === "orange"
+                              ? "bg-orange-500 text-white shadow-sm"
+                              : plano.estiloBotao === "brand"
+                                ? "bg-[#0284c7] text-white shadow-sm"
                                 : "border border-slate-200 bg-white text-slate-900 hover:bg-slate-50"
-                        }`}
-                      >
-                        {(plano.estiloBotao === "orange" || plano.estiloBotao === "brand") && (
-                          <Crown size={13} />
-                        )}
-                        {plano.estiloBotao === "dark" && <Rocket size={13} />}
-                        <span>{plano.cta}</span>
-                      </button>
+                          }`}
+                        >
+                          {(plano.estiloBotao === "orange" || plano.estiloBotao === "brand") && (
+                            <Crown size={13} />
+                          )}
+                          <span>{plano.cta}</span>
+                        </button>
+                      )}
 
                       {visaoPlano === "limites" ? (
                         <dl className="mt-6 space-y-2.5 border-t border-slate-100 pt-5 text-xs tabular-nums">
@@ -1155,48 +1169,12 @@ export function Landing({ logado, onIrParaApp }: Props) {
       </footer>
 
       {/* ======================================================================
-          FLOATING QUICK-ACTION WIDGET (BOTTOM RIGHT)
+          FLOATING AUTOMATED ASSISTANT & WHATSAPP WIDGET (BOTTOM RIGHT)
           ====================================================================== */}
-      <div className="fixed bottom-5 right-5 z-40">
-        {chatAberto && (
-          <div className="mb-3 w-72 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between bg-[#0A1124] px-4 py-3 text-white">
-              <span className="text-xs font-bold">Comece em 60 segundos</span>
-              <button
-                type="button"
-                onClick={() => setChatAberto(false)}
-                aria-label="Fechar janela rápida"
-                className="text-slate-400 hover:text-white"
-              >
-                <X size={15} />
-              </button>
-            </div>
-            <div className="space-y-3 p-4 text-xs text-slate-600">
-              <p className="leading-relaxed">
-                Experimente todos os recursos profissionais por <strong>14 dias</strong> ou acesse
-                sua área de trabalho.
-              </p>
-              <button
-                type="button"
-                onClick={() => onIrParaApp("criar")}
-                className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-[#0284c7] font-bold text-white hover:opacity-90"
-              >
-                <span>Criar conta grátis</span>
-                <ArrowUpRight size={14} />
-              </button>
-            </div>
-          </div>
-        )}
-
-        <button
-          type="button"
-          onClick={() => setChatAberto((v) => !v)}
-          aria-label="Atendimento rápido PropostaFlow"
-          className="ml-auto flex h-13 w-13 items-center justify-center rounded-full bg-[#0284c7] p-3.5 text-white shadow-[0_14px_30px_-6px_rgba(2,132,199,0.55)] transition-transform duration-150 hover:scale-105"
-        >
-          <MessageCircle size={22} />
-        </button>
-      </div>
+      <ChatAtendimentoLanding
+        onCriarConta={() => onIrParaApp("criar")}
+        onVerPlanos={irParaPlanos}
+      />
 
       {/* ======================================================================
           MODAL DE TERMOS / PRIVACIDADE / REEMBOLSO
