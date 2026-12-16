@@ -24,7 +24,6 @@ function Numero({
   const valido = !texto || /^\d+(?:[.,]\d{0,6})?$/.test(normalizar(texto));
   return (
     <input
-      className={inp}
       inputMode="decimal"
       value={texto}
       placeholder={placeholder}
@@ -41,7 +40,9 @@ function Numero({
       }}
       onBlur={() => {
         editando.current = false;
+        setTexto(valor ? String(valor).replace(".", ",") : "");
       }}
+      className={`${inp} ${valido ? "" : "border-red-400"}`}
     />
   );
 }
@@ -61,7 +62,7 @@ export function Itens({
   const inserirDoCatalogo = (servicoId: string) => {
     const s = servicos.find((x) => x.id === servicoId);
     if (!s) return;
-    const texto = s.descricao ? `${s.nome} — ${s.descricao}` : s.nome;
+    const texto = s.descricao ? `${s.nome} · ${s.descricao}` : s.nome;
     onChange([
       ...itens,
       {

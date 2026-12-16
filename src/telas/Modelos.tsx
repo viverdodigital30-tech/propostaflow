@@ -7,6 +7,8 @@ import { brl, formatarResumoValor } from "../lib/util";
 type Props = {
   empresa: Empresa;
   modelosProprios: ModeloEmpresa[];
+  totalConta?: number;
+  limitePlano?: number;
   onUsarProprio: (modelo: ModeloEmpresa) => void;
   onUsarBase: (modeloId: string) => void;
   onRemoverProprio: (id: string) => void;
@@ -15,6 +17,8 @@ type Props = {
 export function Modelos({
   empresa,
   modelosProprios,
+  totalConta,
+  limitePlano = 50,
   onUsarProprio,
   onUsarBase,
   onRemoverProprio,
@@ -56,7 +60,7 @@ export function Modelos({
 
         <div className="flex items-center gap-3">
           <span className="rounded-md border border-[var(--border-soft)] bg-[var(--sidebar-bg)] px-2.5 py-1.5 text-xs text-[var(--ink-dim)] tabular-nums">
-            Modelos salvos <strong className="text-[var(--ink)]">{modelosProprios.length}/50</strong>
+            Modelos salvos <strong className="text-[var(--ink)]">{totalConta ?? modelosProprios.length}/{limitePlano}</strong>
           </span>
           <button
             type="button"

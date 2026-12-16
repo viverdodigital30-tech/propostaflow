@@ -67,6 +67,8 @@ export function Formulario({
           ? "Textos gerados com I.A. na nuvem e aplicados abaixo."
           : "Textos estruturados gerados e aplicados abaixo. Revise e ajuste à vontade.",
       );
+    } catch (e: any) {
+      setAvisoTexto(e?.message || "Não foi possível gerar os textos agora.");
     } finally {
       setGerandoTexto(false);
     }
@@ -326,7 +328,18 @@ export function Formulario({
             tipo="number"
             valor={p.desconto || ""}
             placeholder="0"
-            onChange={(v) => set({ desconto: Math.min(100, Math.max(0, Number(v) || 0)) })}
+            onChange={(v) => {
+              const desconto = Math.min(100, Math.max(0, Number(v) || 0));
+              if (desconto >= 15 && (p.aprovacaoInterna ?? "dispensada") === "dispensada") {
+                set({
+                  desconto,
+                  aprovacaoInterna: "pendente",
+                  aprovacaoNota: `Desconto de ${desconto}% exige validação interna antes do envio.`,
+                });
+              } else {
+                set({ desconto });
+              }
+            }}
           />
         </div>
       </div>
@@ -353,7 +366,7 @@ export function Formulario({
             rotulo="Validade (dias)"
             tipo="number"
             valor={p.validade || ""}
-            onChange={(v) => set({ validade: Number(v) || 0 })}
+            onChange={(v) => set({ validade: Math.max(1, Number(v) || 1) })}
           />
           <Campo
             rotulo="Assinatura da empresa"

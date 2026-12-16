@@ -5,6 +5,7 @@
       <path d="M 102 396 C 148 288, 224 226, 308 214 L 308 258 C 228 262, 166 312, 126 396 Z" fill="black"/>
     </mask>
   </defs>
+  <rect width="512" height="512" fill="#F8FAFC"/>
   <g id="simbolo-icone">
     <g mask="url(#pf-icon-doc-mask)">
       <path d="M 180 128 L 298 128 L 298 384 L 108 384 L 108 200 Z" fill="#0A1124"/>

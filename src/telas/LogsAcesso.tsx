@@ -40,6 +40,7 @@ const ROTULO_ENTIDADE: Record<LogAtividade["entidade"], string> = {
   catalogo: "Catálogo",
   modelo: "Modelo",
   empresa: "Empresa",
+  ia: "Assistente IA",
 };
 
 type ItemHistorico = {

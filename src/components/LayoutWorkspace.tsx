@@ -550,6 +550,52 @@ export function LayoutWorkspace({
                 </div>
               )}
 
+              {resultadosBusca.clientes.length > 0 && (
+                <div>
+                  <p className="px-2 pb-1 font-semibold text-[var(--ink-dim)]">Clientes</p>
+                  {resultadosBusca.clientes.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        setBuscaAberta(false);
+                        setTermoBusca("");
+                        onMudarAba("clientes");
+                      }}
+                      className="flex w-full items-center justify-between rounded-md px-2 py-2 text-left hover:bg-[var(--paper-2)]"
+                    >
+                      <span className="truncate font-medium text-[var(--ink)]">{c.nome}</span>
+                      <span className="ml-2 shrink-0 text-[var(--ink-dim)]">
+                        {c.empresa || c.email || "Cliente"}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {resultadosBusca.servicos.length > 0 && (
+                <div>
+                  <p className="px-2 pb-1 font-semibold text-[var(--ink-dim)]">Produtos & Serviços</p>
+                  {resultadosBusca.servicos.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => {
+                        setBuscaAberta(false);
+                        setTermoBusca("");
+                        onMudarAba("catalogo");
+                      }}
+                      className="flex w-full items-center justify-between rounded-md px-2 py-2 text-left hover:bg-[var(--paper-2)]"
+                    >
+                      <span className="truncate font-medium text-[var(--ink)]">{s.nome}</span>
+                      <span className="ml-2 shrink-0 text-[var(--ink-dim)]">
+                        {s.categoria || "Catálogo"}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
               {resultadosBusca.abas.length > 0 && (
                 <div>
                   <p className="px-2 pb-1 font-semibold text-[var(--ink-dim)]">Ir para seção</p>
@@ -572,6 +618,15 @@ export function LayoutWorkspace({
                   </div>
                 </div>
               )}
+
+              {resultadosBusca.propostas.length === 0 &&
+                resultadosBusca.clientes.length === 0 &&
+                resultadosBusca.servicos.length === 0 &&
+                resultadosBusca.abas.length === 0 && (
+                  <p className="py-6 text-center text-[var(--ink-dim)]">
+                    Nenhum resultado encontrado para "{termoBusca}".
+                  </p>
+                )}
             </div>
           </div>
         </div>

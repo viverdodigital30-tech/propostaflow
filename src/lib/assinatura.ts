@@ -209,6 +209,15 @@ export function cotasDaAssinatura(assinatura: AssinaturaConta): CotasPlano {
   return COTAS_POR_PLANO[planoEfetivoDaConta(assinatura)] || COTAS_POR_PLANO.gratis;
 }
 
+export function contaPermiteWhiteLabel(assinatura: AssinaturaConta): boolean {
+  const plano = planoEfetivoDaConta(assinatura);
+  return plano === "pro" || plano === "enterprise";
+}
+
+export function contaPermiteDominioCustomizado(assinatura: AssinaturaConta): boolean {
+  return assinatura.status === "ativa" && assinatura.plano === "enterprise";
+}
+
 export function rotuloPlanoTopbar(assinatura: AssinaturaConta): string {
   if (assinatura.status === "ativa") {
     if (assinatura.plano === "pro") return "Plano Pro";

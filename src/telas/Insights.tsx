@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Area,
   AreaChart,
@@ -18,14 +18,17 @@ import {
   Eye,
   Flame,
   Info,
+  Monitor,
   RefreshCw,
   Send,
   Sparkles,
   TrendingUp,
   Users,
 } from "lucide-react";
-import { differenceInCalendarDays, format, subDays } from "date-fns";
-import type { Empresa, ModeloEmpresa, Proposta } from "../lib/tipos";
+import { differenceInCalendarDays, endOfDay, format, startOfDay, subDays } from "date-fns";
+import type { Empresa, EventoProposta, ModeloEmpresa, Proposta } from "../lib/tipos";
+import { gerarDiagnosticoFunilIa } from "../lib/assistenteTexto";
+import { listarTelemetriaPropostas } from "../lib/propostaPublica";
 import { STATUS_PROPOSTA } from "../lib/empresas";
 import { MODELOS } from "../lib/modelos";
 import { brl, totalFinal } from "../lib/util";
@@ -34,6 +37,8 @@ type Props = {
   empresa: Empresa;
   propostas: Proposta[];
   modelosProprios: ModeloEmpresa[];
+  usoIaMes?: number;
+  limiteIaMes?: number;
   onAbrirProposta: (id: string) => void;
   onAtualizar: () => void;
 };
@@ -51,13 +56,65 @@ export function Insights({
   empresa,
   propostas,
   modelosProprios,
+  usoIaMes = 0,
+  limiteIaMes = 500,
   onAbrirProposta,
   onAtualizar,
 }: Props) {
   const [periodo, setPeriodo] = useState<PeriodoInsights>("30d");
   const [analiseIa, setAnaliseIa] = useState<string[] | null>(null);
+  const [erroIa, setErroIa] = useState("");
   const [gerandoIa, setGerandoIa] = useState(false);
-  const [usoIa, setUsoIa] = useState(2);
+  const [usoIa, setUsoIa] = useState(usoIaMes);
+  const [eventosTelemetria, setEventosTelemetria] = useState<EventoProposta[]>([]);
+
+  useEffect(() => {
+    setUsoIa(usoIaMes);
+  }, [usoIaMes]);
+
+  const idsPropostasChave = useMemo(() => propostas.map((p) => p.id).join(","), [propostas]);
+
+  useEffect(() => {
+    let ativo = true;
+    const ids = idsPropostasChave ? idsPropostasChave.split(",") : [];
+    void listarTelemetriaPropostas(ids).then((lista) => {
+      if (ativo) setEventosTelemetria(lista);
+    });
+    return () => {
+      ativo = false;
+    };
+  }, [idsPropostasChave]);
+
+  const telemetriaResumo = useMemo(() => {
+    const somas = { apresentacao: 0, diagnostico: 0, investimento: 0, condicoes: 0 };
+    let somaScroll = 0;
+    let somaTotal = 0;
+    const qtd = eventosTelemetria.length;
+    for (const ev of eventosTelemetria) {
+      const m = ev.metadata || {};
+      const sec = m.secoes || {};
+      somas.apresentacao += Number(sec.apresentacao || 0);
+      somas.diagnostico += Number(sec.diagnostico || 0);
+      somas.investimento += Number(sec.investimento || 0);
+      somas.condicoes += Number(sec.condicoes || 0);
+      somaScroll += Number(m.scroll_pct || 0);
+      somaTotal += Number(m.tempo_total_seg || 0);
+    }
+    const base = Math.max(1, qtd);
+    const blocos = [
+      { id: "investimento", nome: "Investimento", mediaSeg: Math.round(somas.investimento / base) },
+      { id: "diagnostico", nome: "Diagnóstico e Solução", mediaSeg: Math.round(somas.diagnostico / base) },
+      { id: "apresentacao", nome: "Apresentação", mediaSeg: Math.round(somas.apresentacao / base) },
+      { id: "condicoes", nome: "Prazo e Condições", mediaSeg: Math.round(somas.condicoes / base) },
+    ];
+    const maxSeg = Math.max(1, ...blocos.map((b) => b.mediaSeg));
+    return {
+      sessoes: qtd,
+      scrollMedio: qtd > 0 ? Math.round(somaScroll / qtd) : 0,
+      tempoMedioSeg: qtd > 0 ? Math.round(somaTotal / qtd) : 0,
+      blocos: blocos.map((b) => ({ ...b, pct: qtd > 0 ? Math.round((b.mediaSeg / maxSeg) * 100) : 0 })),
+    };
+  }, [eventosTelemetria]);
 
   const propostasPeriodo = useMemo(() => {
     if (periodo === "tudo") return propostas;
@@ -137,9 +194,10 @@ export function Insights({
     const pontos: { data: string; receita: number; criadas: number; aceitas: number }[] = [];
 
     for (let i = diasGrafico - 1; i >= 0; i--) {
-      const fimJanela = subDays(hoje, i * passo);
-      const inicioJanela = subDays(fimJanela, passo);
-      const rotulo = format(fimJanela, "dd/MM");
+      const diaRef = subDays(hoje, i * passo);
+      const fimJanela = endOfDay(diaRef).getTime();
+      const inicioJanela = startOfDay(subDays(diaRef, passo - 1)).getTime();
+      const rotulo = format(diaRef, "dd/MM");
 
       let receita = 0;
       let criadas = 0;
@@ -153,13 +211,13 @@ export function Insights({
             ? new Date(p.atualizado_em).getTime()
             : 0;
 
-        if (dtCriada > inicioJanela.getTime() && dtCriada <= fimJanela.getTime() + 86400000) {
+        if (dtCriada >= inicioJanela && dtCriada <= fimJanela) {
           criadas += 1;
         }
         if (
           p.status === "aceita" &&
-          dtAceita > inicioJanela.getTime() &&
-          dtAceita <= fimJanela.getTime() + 86400000
+          dtAceita >= inicioJanela &&
+          dtAceita <= fimJanela
         ) {
           aceitas += 1;
           receita += totalFinal(p);
@@ -259,8 +317,11 @@ export function Insights({
 
     for (const p of propostasPeriodo) {
       const chave = p.modelo || "servicos";
+      const idProprio = chave.replace(/^proprio:/, "");
       const baseInfo = MODELOS.find((m) => m.id === chave);
-      const proprioInfo = modelosProprios.find((m) => m.id === chave || m.nome === chave);
+      const proprioInfo = modelosProprios.find(
+        (m) => m.id === chave || m.id === idProprio || m.nome === chave,
+      );
       const nome = proprioInfo?.nome || baseInfo?.nome || "Personalizado";
 
       const item = mapa.get(nome) ?? { nome, usos: 0, aceitas: 0, receita: 0, pipeline: 0 };
@@ -320,37 +381,59 @@ export function Insights({
       .slice(0, 10);
   }, [propostasPeriodo]);
 
-  const gerarAnaliseComercial = () => {
+  const gerarAnaliseComercial = async () => {
     setGerandoIa(true);
-    setTimeout(() => {
-      const ticketMedio =
-        kpis.aprovadasCount > 0
-          ? kpis.receitaAprovada / kpis.aprovadasCount
-          : propostasPeriodo.length > 0
-            ? propostasPeriodo.reduce((a, p) => a + totalFinal(p), 0) / propostasPeriodo.length
-            : 0;
+    setErroIa("");
+    const ticketMedio =
+      kpis.aprovadasCount > 0
+        ? kpis.receitaAprovada / kpis.aprovadasCount
+        : propostasPeriodo.length > 0
+          ? propostasPeriodo.reduce((a, p) => a + totalFinal(p), 0) / propostasPeriodo.length
+          : 0;
 
-      const melhorModelo = topModelos[0];
-      const melhorFaixa = [...horariosEnvio].sort((a, b) => b.leituras - a.leituras)[0];
+    const melhorModelo = topModelos[0];
+    const melhorFaixa = [...horariosEnvio].sort((a, b) => b.leituras - a.leituras)[0];
 
-      const insights: string[] = [
-        `Desempenho geral (${ROTULO_PERIODO[periodo]}): taxa de conversão de ${kpis.taxaAprovacao}% com ${brl(kpis.receitaAprovada)} aprovados e ${brl(kpis.pipelineAtivo)} ainda ativos em negociação (ticket médio estimado de ${brl(ticketMedio)}).`,
-        kpis.quentes.length > 0
-          ? `Prioridade imediata de follow-up: existem ${kpis.quentes.length} proposta(s) com 2 ou mais aberturas de link ainda sem fechamento (${kpis.quentes
-              .slice(0, 2)
-              .map((q) => q.clienteNome || q.titulo)
-              .join(", ")}). Um contato via WhatsApp nas próximas 24h aumenta a chance de aceite.`
-          : `Engajamento de links: suas propostas acumulam ${kpis.totalVisualizacoes} visualizações (${kpis.mediaViews} por documento). Compartilhe sempre o link público interativo para habilitar aceite com hash digital.`,
-        melhorModelo
-          ? `Modelo campeão: "${melhorModelo.nome}" lidera com ${melhorModelo.usos} envio(s) e ${brl(melhorModelo.receita || melhorModelo.pipeline)} movimentados. Padronize seus escopos comerciais a partir dele.`
-          : `Cadastre modelos próprios na aba Modelos para acelerar o tempo de resposta da equipe comercial.`,
-        `Janela recomendada de envio: "${melhorFaixa?.rotulo || "Manhã (08h às 12h)"}" concentra o maior índice de abertura e leitura nesta área de trabalho.`,
-      ];
+    const insightsLocais: string[] = [
+      `Desempenho geral (${ROTULO_PERIODO[periodo]}): taxa de conversão de ${kpis.taxaAprovacao}% com ${brl(kpis.receitaAprovada)} aprovados e ${brl(kpis.pipelineAtivo)} ainda ativos em negociação (ticket médio estimado de ${brl(ticketMedio)}).`,
+      kpis.quentes.length > 0
+        ? `Prioridade imediata de follow-up: existem ${kpis.quentes.length} proposta(s) com 2 ou mais aberturas de link ainda sem fechamento (${kpis.quentes
+            .slice(0, 2)
+            .map((q) => q.clienteNome || q.titulo)
+            .join(", ")}). Um contato via WhatsApp nas próximas 24h aumenta a chance de aceite.`
+        : `Engajamento de links: suas propostas acumulam ${kpis.totalVisualizacoes} visualizações (${kpis.mediaViews} por documento). Compartilhe sempre o link público interativo para habilitar aceite com hash digital.`,
+      melhorModelo
+        ? `Modelo campeão: "${melhorModelo.nome}" lidera com ${melhorModelo.usos} envio(s) e ${brl(melhorModelo.receita || melhorModelo.pipeline)} movimentados. Padronize seus escopos comerciais a partir dele.`
+        : `Cadastre modelos próprios na aba Modelos para acelerar o tempo de resposta da equipe comercial.`,
+      `Janela recomendada de envio: "${melhorFaixa?.rotulo || "Manhã (08h às 12h)"}" concentra o maior índice de abertura e leitura nesta área de trabalho.`,
+    ];
 
-      setAnaliseIa(insights);
-      setUsoIa((u) => Math.min(30, u + 1));
+    try {
+      const resumoMetricas = [
+        `Período: ${ROTULO_PERIODO[periodo]}`,
+        `Receita aprovada: ${brl(kpis.receitaAprovada)} | Pipeline aberto: ${brl(kpis.pipelineAtivo)} | Ticket médio: ${brl(ticketMedio)}`,
+        `Enviadas: ${kpis.enviadasCount} | Aprovadas: ${kpis.aprovadasCount} | Recusadas: ${kpis.recusadasCount} | Conversão: ${kpis.taxaAprovacao}%`,
+        `Visualizações totais: ${kpis.totalVisualizacoes} | Propostas quentes sem fechamento: ${kpis.quentes.length}`,
+        `Telemetria de leitura: ${telemetriaResumo.sessoes} sessões monitoradas, leitura média ${telemetriaResumo.scrollMedio}%, tempo médio ${telemetriaResumo.tempoMedioSeg}s`,
+      ].join("\n");
+
+      const res = await gerarDiagnosticoFunilIa({
+        empresaId: empresa.id,
+        empresaNome: empresa.nome,
+        resumoMetricas,
+      });
+
+      setAnaliseIa(res.insights && res.insights.length > 0 ? res.insights : insightsLocais);
+      if (typeof res.usoMes === "number") {
+        setUsoIa(res.usoMes);
+      } else {
+        setUsoIa((u) => Math.min(limiteIaMes, u + 1));
+      }
+    } catch (e: any) {
+      setErroIa(e?.message || "Não foi possível gerar o diagnóstico com IA agora.");
+    } finally {
       setGerandoIa(false);
-    }, 450);
+    }
   };
 
   return (
@@ -369,13 +452,13 @@ export function Insights({
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[var(--border-soft)] bg-[var(--paper)] px-2.5 text-xs text-[var(--ink-dim)] tabular-nums">
             <Sparkles size={13} style={{ color: "var(--accent-text)" }} />
-            Uso IA {usoIa}/30
+            Uso IA {usoIa}/{limiteIaMes}
           </span>
 
           <button
             type="button"
             disabled={gerandoIa}
-            onClick={gerarAnaliseComercial}
+            onClick={() => void gerarAnaliseComercial()}
             className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[var(--accent)] px-3.5 text-xs font-semibold text-[var(--on-accent)] transition-opacity hover:opacity-90 disabled:opacity-60"
           >
             <Sparkles size={14} />
@@ -408,6 +491,12 @@ export function Insights({
           </button>
         </div>
       </header>
+
+      {erroIa && (
+        <div className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs font-medium text-amber-700">
+          {erroIa}
+        </div>
+      )}
 
       {analiseIa && (
         <section className="mt-6 rounded-xl border border-[var(--border-strong)] bg-[var(--paper)] p-5 shadow-sm">
@@ -616,12 +705,82 @@ export function Insights({
               <p className="text-xs text-[var(--ink-dim)] tabular-nums">{brl(etapa.valor)}</p>
               <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--paper-2)]">
                 <div
-                  className="h-full rounded-full transition-all"
+                  className="h-full rounded-full transition-[width] duration-300"
                   style={{ width: `${Math.max(4, etapa.pct)}%`, backgroundColor: etapa.cor }}
                 />
               </div>
             </div>
           ))}
+        </div>
+      </section>
+
+      <section className="mt-6 rounded-xl border border-[var(--border-soft)] bg-[var(--paper)] p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold text-[var(--ink)]">
+              Telemetria de Leitura por Seção
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--ink-dim)]">
+              Tempo médio de permanência por bloco, profundidade de leitura e dispositivo dos links públicos
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-soft)] bg-[var(--sidebar-bg)] px-3 py-1 text-xs font-medium text-[var(--ink)] tabular-nums">
+            <Monitor size={13} style={{ color: "var(--accent-text)" }} />
+            {telemetriaResumo.sessoes} {telemetriaResumo.sessoes === 1 ? "sessão monitorada" : "sessões monitoradas"} · {telemetriaResumo.scrollMedio}% lido · {telemetriaResumo.tempoMedioSeg}s média
+          </span>
+        </div>
+
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <div className="space-y-3">
+            {telemetriaResumo.blocos.map((b) => (
+              <div key={b.id} className="space-y-1 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-medium text-[var(--ink)]">{b.nome}</span>
+                  <span className="text-[var(--ink-dim)] tabular-nums">{b.mediaSeg}s de leitura média</span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--sidebar-bg)]">
+                  <div
+                    className="h-full rounded-full transition-[width] duration-300"
+                    style={{
+                      width: `${b.mediaSeg > 0 ? Math.max(6, b.pct) : 0}%`,
+                      backgroundColor: "var(--accent)",
+                    }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="rounded-lg border border-[var(--border-soft)] bg-[var(--sidebar-bg)] p-3.5 text-xs">
+            <p className="font-semibold text-[var(--ink)]">Sessões recentes nos links públicos</p>
+            {eventosTelemetria.length === 0 ? (
+              <p className="mt-3 text-[var(--ink-dim)]">
+                Assim que seus clientes abrirem os links públicos das propostas, o tempo por seção, percentual lido e aparelho aparecerão aqui em tempo real.
+              </p>
+            ) : (
+              <ul className="mt-2.5 max-h-40 divide-y divide-[var(--border-soft)] overflow-y-auto tabular-nums">
+                {eventosTelemetria.slice(0, 6).map((ev) => {
+                  const propRef = propostas.find((p) => p.id === ev.propostaId);
+                  const meta = ev.metadata || {};
+                  return (
+                    <li key={ev.id} className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-[var(--ink)]">
+                          {propRef?.titulo || "Proposta"}
+                        </p>
+                        <p className="truncate text-[11px] text-[var(--ink-dim)]">
+                          {meta.dispositivo || "Navegador web"} · {Number(meta.scroll_pct || 0)}% lido · {Number(meta.tempo_total_seg || 0)}s
+                        </p>
+                      </div>
+                      <span className="shrink-0 text-[11px] text-[var(--ink-dim)]">
+                        {format(new Date(ev.criado_em), "dd/MM HH:mm")}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
         </div>
       </section>
 

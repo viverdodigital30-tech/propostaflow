@@ -29,13 +29,15 @@ import {
 } from "lucide-react";
 import { arquivos } from "../nucleo";
 import { supabase } from "../lib/supabase";
-import { avaliarForcaSenha, verificarSenhaVazada } from "../lib/seguranca";
+import { avaliarForcaSenha, excluirContaDefinitivamente, verificarSenhaVazada } from "../lib/seguranca";
 import { extrairCoresDaLogo } from "../lib/extrairCores";
 import { gerarSlug, nomeDoSegmento, SEGMENTOS } from "../lib/empresas";
 import { CORES_MARCA, hexValido, TEMAS } from "../lib/temas";
 import { brl, totalFinal } from "../lib/util";
 import {
   cancelarAssinaturaSyncPay,
+  contaPermiteDominioCustomizado,
+  contaPermiteWhiteLabel,
   cotasDaAssinatura,
   criarCobrancaSyncPay,
   formatarCpfCnpj,
@@ -110,6 +112,21 @@ type Props = {
   onAtualizarMembro: (id: string, dados: Partial<MembroEquipe>) => Promise<void>;
   onRemoverMembro: (id: string) => void;
   onSair?: () => void;
+  conta: {
+    propostas: number;
+    clientes: number;
+    servicos: number;
+    modelos: number;
+    membros: number;
+    usoIaMes: number;
+    dados: {
+      clientes: Cliente[];
+      servicos: ServicoCatalogo[];
+      modelos: ModeloEmpresa[];
+      logs: LogAtividade[];
+      membros: MembroEquipe[];
+    };
+  };
 };
 
 const EVENTOS_NOTIFICACAO: { id: string; titulo: string; descricao: string }[] = [
@@ -180,6 +197,7 @@ export function Configuracoes({
   onAtualizarMembro,
   onRemoverMembro,
   onSair,
+  conta,
 }: Props) {
   const [subAba, setSubAba] = useState<SubAbaConfig>(abaInicial);
   const [aviso, setAviso] = useState("");
@@ -371,11 +389,11 @@ export function Configuracoes({
       perfil,
       empresas,
       propostas: todasPropostas,
-      clientes,
-      catalogo: servicos,
-      modelos,
-      membros,
-      logsAtividade: logs,
+      clientes: conta.dados.clientes,
+      catalogo: conta.dados.servicos,
+      modelos: conta.dados.modelos,
+      membros: conta.dados.membros,
+      logsAtividade: conta.dados.logs,
     };
     const blob = new Blob([JSON.stringify(pacote, null, 2)], {
       type: "application/json;charset=utf-8",
@@ -389,12 +407,50 @@ export function Configuracoes({
     notificarSucesso("Arquivo completo de portabilidade LGPD (JSON) baixado.");
   };
 
+  const encerrarContaDefinitivamente = async () => {
+    if (!window.confirm("Confirma a exclusão definitiva da conta e de todos os dados? Não há como desfazer.")) return;
+    try {
+      setSalvando(true);
+      setErro("");
+      if (modoNuvem) {
+        const r = await excluirContaDefinitivamente();
+        if (!r.ok) {
+          setErro(r.erro || "Não foi possível excluir a conta agora.");
+          return;
+        }
+      }
+      localStorage.clear();
+      if (onSair) onSair();
+      else window.location.href = "/";
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  const solicitarDominio = async () => {
+    const dominio = dominioCustom.trim().toLowerCase();
+    if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(dominio)) {
+      setErro("Informe um domínio válido, por exemplo propostas.suaempresa.com.br.");
+      return;
+    }
+    try {
+      setSalvando(true);
+      await onSalvarEmpresa(empresa.id, { dominioCustomizado: dominio });
+      notificarSucesso(
+        `Domínio ${dominio} registrado. Nossa equipe fará a ativação: crie um CNAME apontando para cname.vercel-dns.com e avise o suporte pelo WhatsApp.`,
+      );
+    } catch {
+      setErro("Não foi possível registrar o domínio agora.");
+    } finally {
+      setSalvando(false);
+    }
+  };
+
   const lerCanalNotif = (eventoId: string): PreferenciaCanalNotificacao => {
     return (
       perfil.preferenciasNotificacao?.[eventoId] ?? {
         plataforma: true,
         email: true,
-        whatsapp: eventoId === "aceite_digital" || eventoId === "proposta_aberta",
       }
     );
   };
@@ -707,6 +763,8 @@ export function Configuracoes({
   };
 
   const cotasAtuais = cotasDaAssinatura(assinatura);
+  const podeWhiteLabel = contaPermiteWhiteLabel(assinatura);
+  const podeDominio = contaPermiteDominioCustomizado(assinatura);
 
   const membrosFiltrados = membros.filter((m) => {
     if (filtroPapel !== "todos" && m.papel !== filtroPapel) return false;
@@ -1000,7 +1058,7 @@ export function Configuracoes({
                       type="password"
                       value={novaSenha}
                       onChange={(e) => setNovaSenha(e.target.value)}
-                      placeholder="Mínimo 6 caracteres"
+                      placeholder="8+ caracteres, maiúscula, número e símbolo"
                       className="h-9 w-full rounded-md border border-[var(--border-soft)] bg-[var(--paper)] px-3 text-sm text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none"
                     />
                   </label>
@@ -1053,7 +1111,7 @@ export function Configuracoes({
                 <div className="mt-4 rounded-lg border border-rose-500/25 bg-rose-500/5 p-4">
                   <p className="text-xs font-semibold text-rose-600">Encerramento de conta</p>
                   <p className="mt-0.5 text-xs text-[var(--ink-dim)]">
-                    Digite <strong>EXCLUIR</strong> para habilitar o encerramento definitivo da sessão e limpeza local.
+                    Digite <strong>EXCLUIR</strong> para apagar definitivamente sua conta, empresas, propostas, clientes e arquivos, e cancelar a assinatura. Esta ação não pode ser desfeita.
                   </p>
                   <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                     <input
@@ -1066,14 +1124,10 @@ export function Configuracoes({
                     <button
                       type="button"
                       disabled={confirmacaoExclusao !== "EXCLUIR"}
-                      onClick={() => {
-                        localStorage.clear();
-                        if (onSair) onSair();
-                        else window.location.href = "/";
-                      }}
+                      onClick={() => void encerrarContaDefinitivamente()}
                       className="h-8 rounded-md bg-rose-600 px-3.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-40"
                     >
-                      Limpar dados e encerrar sessão
+                      Excluir minha conta e todos os dados
                     </button>
                   </div>
                 </div>
@@ -1095,7 +1149,6 @@ export function Configuracoes({
                       <th className="pb-3 font-semibold">Evento</th>
                       <th className="pb-3 text-center font-semibold">Plataforma</th>
                       <th className="pb-3 text-center font-semibold">E-mail</th>
-                      <th className="pb-3 text-center font-semibold">WhatsApp</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border-soft)]">
@@ -1107,7 +1160,7 @@ export function Configuracoes({
                             <p className="font-medium text-[var(--ink)]">{ev.titulo}</p>
                             <p className="text-[11px] text-[var(--ink-dim)]">{ev.descricao}</p>
                           </td>
-                          {(["plataforma", "email", "whatsapp"] as const).map((canal) => (
+                          {(["plataforma", "email"] as const).map((canal) => (
                             <td key={canal} className="py-3.5 text-center">
                               <input
                                 type="checkbox"
@@ -1376,12 +1429,13 @@ export function Configuracoes({
                     Ocultar selo "Gerado com PropostaFlow" nas propostas
                   </p>
                   <p className="text-[var(--ink-dim)]">
-                    Remove a assinatura discreta da plataforma no final das propostas em PDF e link público.
+                    Remove a assinatura discreta da plataforma no final das propostas em PDF e link público. Disponível nos planos Pro e Enterprise.
                   </p>
                 </div>
                 <input
                   type="checkbox"
-                  checked={Boolean(empForm.ocultarSelo)}
+                  disabled={!podeWhiteLabel}
+                  checked={Boolean(empForm.ocultarSelo) && podeWhiteLabel}
                   onChange={(e) => atualizarCampoEmpresa({ ocultarSelo: e.target.checked })}
                   className="h-4 w-4 accent-[var(--accent)]"
                 />
@@ -1641,9 +1695,9 @@ export function Configuracoes({
                     Apresente links públicos, certificados de aceite e notificações usando exclusivamente o endereço da sua empresa.
                   </p>
                 </div>
-                <div className="text-right tabular-nums">
-                  <p className="text-xl font-bold text-[var(--ink)]">R$ 197/mês</p>
-                  <p className="text-[11px] text-[var(--ink-dim)]">Add-on opcional para todas as áreas</p>
+                <div className="text-right">
+                  <p className="text-sm font-semibold text-[var(--ink)]">Incluído no Enterprise</p>
+                  <p className="text-[11px] text-[var(--ink-dim)]">Domínio próprio (CNAME) com suporte dedicado</p>
                 </div>
               </div>
 
@@ -1678,7 +1732,7 @@ export function Configuracoes({
 
               <div className="rounded-lg border border-[var(--border-soft)] p-4 text-xs">
                 <label className="block font-medium text-[var(--ink)]">
-                  Simular subdomínio para {empresa.nome}
+                  Domínio personalizado de {empresa.nome}
                 </label>
                 <div className="mt-2 flex flex-col gap-2 sm:flex-row">
                   <input
@@ -1689,14 +1743,11 @@ export function Configuracoes({
                   />
                   <button
                     type="button"
-                    onClick={() =>
-                      notificarSucesso(
-                        `Domínio "${dominioCustom}" pré-reservado. Aponte o CNAME para cname.propostasflow.com.br.`,
-                      )
-                    }
+                    disabled={!podeDominio || salvando}
+                    onClick={() => void solicitarDominio()}
                     className="h-9 rounded-md bg-[var(--accent)] px-4 font-semibold text-[var(--on-accent)] hover:opacity-90"
                   >
-                    Validar CNAME
+                    {podeDominio ? "Solicitar ativação" : "Exclusivo Enterprise"}
                   </button>
                 </div>
               </div>
@@ -1710,7 +1761,7 @@ export function Configuracoes({
                   <div className="flex items-center gap-2">
                     <h2 className="text-base font-semibold text-[var(--ink)]">Áreas de Trabalho</h2>
                     <span className="rounded-full border border-[var(--border-soft)] bg-[var(--sidebar-bg)] px-2.5 py-0.5 text-xs font-medium text-[var(--ink-dim)] tabular-nums">
-                      Áreas {empresas.length}/10
+                      Áreas {empresas.length}/{cotasAtuais.empresas}
                     </span>
                   </div>
                   <p className="mt-0.5 text-xs text-[var(--ink-dim)]">
@@ -1795,7 +1846,7 @@ export function Configuracoes({
                   <div className="flex items-center gap-2">
                     <h2 className="text-base font-semibold text-[var(--ink)]">Equipe & Convites</h2>
                     <span className="rounded-full border border-[var(--border-soft)] bg-[var(--sidebar-bg)] px-2.5 py-0.5 text-xs font-medium text-[var(--ink-dim)] tabular-nums">
-                      Membros {membros.length + 1}/50
+                      Membros {conta.membros + 1}/{cotasAtuais.membros}
                     </span>
                   </div>
                   <p className="mt-0.5 text-xs text-[var(--ink-dim)]">
@@ -2041,12 +2092,12 @@ export function Configuracoes({
 
                 <div className="mt-6 grid gap-3 sm:grid-cols-3">
                   {[
-                    ["Propostas nesta empresa", propostas.length, cotasAtuais.propostas],
-                    ["Modelos próprios", modelos.length, cotasAtuais.modelos],
-                    ["Produtos & Serviços", servicos.length, cotasAtuais.catalogo],
-                    ["Clientes cadastrados", clientes.length, cotasAtuais.clientes],
+                    ["Propostas na conta", conta.propostas, cotasAtuais.propostas],
+                    ["Modelos próprios", conta.modelos, cotasAtuais.modelos],
+                    ["Produtos & Serviços", conta.servicos, cotasAtuais.catalogo],
+                    ["Clientes cadastrados", conta.clientes, cotasAtuais.clientes],
                     ["Áreas de trabalho", empresas.length, cotasAtuais.empresas],
-                    ["Membros da equipe", membros.length + 1, cotasAtuais.membros],
+                    ["Membros da equipe", conta.membros + 1, cotasAtuais.membros],
                     [
                       "Links públicos ativos",
                       propostas.filter((p) => Boolean(p.publicoAtivo)).length,
@@ -2057,7 +2108,7 @@ export function Configuracoes({
                       propostas.filter((p) => Boolean(p.aceitaEm)).length,
                       cotasAtuais.propostas,
                     ],
-                    ["Limite mensal de IA", 0, cotasAtuais.geracoesIa],
+                    ["Limite mensal de IA", conta.usoIaMes, cotasAtuais.geracoesIa],
                   ].map(([rotulo, atual, max]) => {
                     const pct = Math.min(
                       100,
@@ -2071,14 +2122,14 @@ export function Configuracoes({
                         <div className="flex items-center justify-between">
                           <span className="truncate text-[var(--ink-dim)]">{rotulo}</span>
                           <span className="font-semibold text-[var(--ink)]">
-                            {rotulo === "Limite mensal de IA" ? `${max}/mês` : `${atual}/${max}`}
+                            {rotulo === "Limite mensal de IA" ? `${atual}/${max} no mês` : `${atual}/${max}`}
                           </span>
                         </div>
                         <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--paper-2)]">
                           <div
                             className="h-full rounded-full"
                             style={{
-                              width: `${rotulo === "Limite mensal de IA" ? 100 : Math.max(4, pct)}%`,
+                              width: `${Math.max(Number(atual) > 0 ? 4 : 0, pct)}%`,
                               backgroundColor: pct >= 80 ? "#d97706" : "var(--accent)",
                             }}
                           />
@@ -2255,24 +2306,7 @@ export function Configuracoes({
                 </div>
               </section>
 
-              <section className="rounded-xl border border-[var(--border-soft)] bg-[var(--paper)] p-5 sm:p-6">
-                <h3 className="text-sm font-semibold text-[var(--ink)]">Resgatar código ou voucher</h3>
-                <form onSubmit={resgatarCodigo} className="mt-3 flex flex-col gap-2 sm:flex-row">
-                  <input
-                    type="text"
-                    value={codigoPromo}
-                    onChange={(e) => setCodigoPromo(e.target.value)}
-                    placeholder="Ex.: PROPOSTAFLOW-PRO"
-                    className="h-9 flex-1 rounded-md border border-[var(--border-soft)] bg-[var(--paper)] px-3 font-mono text-xs uppercase text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    className="h-9 rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] hover:opacity-90"
-                  >
-                    Resgatar código
-                  </button>
-                </form>
-              </section>
+
             </div>
           )}
         </div>

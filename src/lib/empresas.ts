@@ -64,7 +64,7 @@ export function criarEmpresaBase(dados?: Partial<NovaEmpresa>): NovaEmpresa {
   const nome = dados?.nome?.trim() || "Nova empresa";
   return {
     nome,
-    slug: gerarSlug(nome),
+    slug: dados?.slug?.trim() ? gerarSlug(dados.slug) : gerarSlug(nome),
     segmento: dados?.segmento ?? "servicos",
     slogan: dados?.slogan ?? "",
     documento: dados?.documento ?? "",

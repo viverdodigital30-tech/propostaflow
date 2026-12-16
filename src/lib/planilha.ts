@@ -58,7 +58,7 @@ function normalizarCaixaAlta(texto: string): string {
   if (t.length > 4 && t === t.toUpperCase() && /[A-ZÀ-Ú]/.test(t)) {
     return t
       .toLowerCase()
-      .replace(/(^\w|\s\w)/g, (m) => m.toUpperCase());
+      .replace(/(^|\s)\p{L}/gu, (m) => m.toUpperCase());
   }
   return t;
 }

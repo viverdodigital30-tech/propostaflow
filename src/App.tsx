@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { db, modoNuvem } from "./nucleo";
 import { supabase } from "./lib/supabase";
@@ -7,6 +7,7 @@ import {
   dispararNotificacaoProposta,
   mapearAssinaturaBanco,
   obterAssinaturaConta,
+  cotasDaAssinatura,
 } from "./lib/assinatura";
 import type {
   AssinaturaConta,
@@ -42,24 +43,24 @@ import { BotaoSuporteFlutuante } from "./components/BotaoSuporteFlutuante";
 import { NovaEmpresaModal } from "./components/NovaEmpresaModal";
 import { NovaPropostaModal } from "./components/NovaPropostaModal";
 import { OnboardingModal } from "./components/OnboardingModal";
-import { Auth } from "./telas/Auth";
-import { VerificarEmail } from "./telas/VerificarEmail";
 import { Landing } from "./telas/Landing";
-import { PropostaPublica } from "./telas/PropostaPublica";
-import { Dashboard } from "./telas/Dashboard";
-import { Home } from "./telas/Home";
-import { Modelos } from "./telas/Modelos";
-import { Pipeline } from "./telas/Pipeline";
-import { Clientes } from "./telas/Clientes";
-import { Catalogo } from "./telas/Catalogo";
-import { Aprovacoes } from "./telas/Aprovacoes";
-import { Insights } from "./telas/Insights";
-import { LogsAcesso } from "./telas/LogsAcesso";
-import { Configuracoes } from "./telas/Configuracoes";
-import { CentralAjuda } from "./telas/CentralAjuda";
-import { Editor } from "./telas/Editor";
-import { Marca } from "./telas/Marca";
-import { Empresas } from "./telas/Empresas";
+const Auth = lazy(() => import("./telas/Auth").then((m) => ({ default: m.Auth })));
+const VerificarEmail = lazy(() => import("./telas/VerificarEmail").then((m) => ({ default: m.VerificarEmail })));
+const PropostaPublica = lazy(() => import("./telas/PropostaPublica").then((m) => ({ default: m.PropostaPublica })));
+const Dashboard = lazy(() => import("./telas/Dashboard").then((m) => ({ default: m.Dashboard })));
+const Home = lazy(() => import("./telas/Home").then((m) => ({ default: m.Home })));
+const Modelos = lazy(() => import("./telas/Modelos").then((m) => ({ default: m.Modelos })));
+const Pipeline = lazy(() => import("./telas/Pipeline").then((m) => ({ default: m.Pipeline })));
+const Clientes = lazy(() => import("./telas/Clientes").then((m) => ({ default: m.Clientes })));
+const Catalogo = lazy(() => import("./telas/Catalogo").then((m) => ({ default: m.Catalogo })));
+const Aprovacoes = lazy(() => import("./telas/Aprovacoes").then((m) => ({ default: m.Aprovacoes })));
+const Insights = lazy(() => import("./telas/Insights").then((m) => ({ default: m.Insights })));
+const LogsAcesso = lazy(() => import("./telas/LogsAcesso").then((m) => ({ default: m.LogsAcesso })));
+const Configuracoes = lazy(() => import("./telas/Configuracoes").then((m) => ({ default: m.Configuracoes })));
+const CentralAjuda = lazy(() => import("./telas/CentralAjuda").then((m) => ({ default: m.CentralAjuda })));
+const Editor = lazy(() => import("./telas/Editor").then((m) => ({ default: m.Editor })));
+const Marca = lazy(() => import("./telas/Marca").then((m) => ({ default: m.Marca })));
+const Empresas = lazy(() => import("./telas/Empresas").then((m) => ({ default: m.Empresas })));
 
 const colEmpresas = db.colecao<Empresa>("empresas");
 const colPropostas = db.colecao<Proposta>("propostas");
@@ -88,6 +89,8 @@ function lerTokenRotaPublica(pathname: string): string | null {
   const match = pathname.match(/^\/p\/([A-Za-z0-9_-]{8,96})\/?$/);
   return match ? match[1] : null;
 }
+
+class ErroCota extends Error {}
 
 export default function App() {
   const [rota, setRota] = useState<string>(() =>
@@ -128,7 +131,11 @@ export default function App() {
 
   const tokenPublico = lerTokenRotaPublica(rota);
   if (tokenPublico) {
-    return <PropostaPublica token={tokenPublico} />;
+    return (
+      <Suspense fallback={<main className="flex min-h-screen items-center justify-center bg-white text-sm text-[#63666f]">Carregando...</main>}>
+        <PropostaPublica token={tokenPublico} />
+      </Suspense>
+    );
   }
 
   if (rota === "/" || rota === "") {
@@ -141,10 +148,12 @@ export default function App() {
   }
 
   return (
-    <AppPrivado
-      modoAuthInicial={modoAuthInicial}
-      onVoltarLanding={() => navegar("/")}
-    />
+    <Suspense fallback={<main className="flex min-h-screen items-center justify-center bg-white text-sm text-[#63666f]">Carregando...</main>}>
+      <AppPrivado
+        modoAuthInicial={modoAuthInicial}
+        onVoltarLanding={() => navegar("/")}
+      />
+    </Suspense>
   );
 }
 
@@ -467,8 +476,10 @@ function AppPrivado({
     try {
       setErro("");
       await fn();
-    } catch {
-      setErro("Algo deu errado ao salvar. Tente novamente.");
+    } catch (e) {
+      setErro(
+        e instanceof ErroCota ? e.message : "Algo deu errado ao salvar. Tente novamente.",
+      );
     }
   };
 
@@ -517,6 +528,20 @@ function AppPrivado({
 
   const empresaAtiva = empresas.find((e) => e.id === empresaAtivaId) ?? empresas[0] ?? null;
 
+  const limitesPlano = cotasDaAssinatura(assinatura);
+  const exigirCota = (
+    rotulo: string,
+    atual: number,
+    max: number,
+    adicionar = 1,
+  ) => {
+    if (atual + adicionar > max) {
+      const msg = `Limite do plano ${limitesPlano.nome} atingido: ${rotulo} (${atual}/${max}). Faça upgrade em Configurações > Plano & Cobrança.`;
+      setErro(msg);
+      throw new ErroCota(msg);
+    }
+  };
+
   const selecionarEmpresa = (id: string) => {
     setEmpresaAtivaId(id);
     salvarEmpresaAtivaId(id);
@@ -530,11 +555,34 @@ function AppPrivado({
   };
 
   const criarEmpresa = async (dados: NovaEmpresa) => {
+    exigirCota("áreas de trabalho", empresas.length, limitesPlano.empresas);
     const criada = await colEmpresas.criar(dados);
     for (const s of servicosExemploPara(criada)) {
       await colServicos.criar(s);
     }
     void registrarLog(criada.id, "criou", "empresa", criada.nome, "Nova área de trabalho criada.");
+    await carregarTudo();
+    setEmpresaAtivaId(criada.id);
+    salvarEmpresaAtivaId(criada.id);
+    setAberta(null);
+    setAba("dashboard");
+  };
+
+  const concluirOnboarding = async (dados: NovaEmpresa) => {
+    const criada = await colEmpresas.criar(dados);
+    for (const s of servicosExemploPara(criada)) {
+      await colServicos.criar(s);
+    }
+    for (const ex of empresas.filter((e) => e.exemplo)) {
+      if (!modoNuvem) {
+        for (const p of propostas.filter((x) => x.empresaId === ex.id)) await colPropostas.remover(p.id);
+        for (const c of clientes.filter((x) => x.empresaId === ex.id)) await colClientes.remover(c.id);
+        for (const s of servicos.filter((x) => x.empresaId === ex.id)) await colServicos.remover(s.id);
+        for (const m of modelosProprios.filter((x) => x.empresaId === ex.id)) await colModelos.remover(m.id);
+      }
+      await colEmpresas.remover(ex.id);
+    }
+    void registrarLog(criada.id, "criou", "empresa", criada.nome, "Empresa criada no onboarding.");
     await carregarTudo();
     setEmpresaAtivaId(criada.id);
     salvarEmpresaAtivaId(criada.id);
@@ -572,6 +620,7 @@ function AppPrivado({
     if (!empresaAtiva) return;
     const sequencia = propostas.filter((p) => p.empresaId === empresaAtiva.id).length + 1;
     void agir(async () => {
+      exigirCota("propostas", propostas.length, limitesPlano.propostas);
       const criada = await colPropostas.criar(
         novaProposta(modelo, empresaAtiva, {
           sequencia,
@@ -595,6 +644,7 @@ function AppPrivado({
     if (!empresaAtiva) return;
     const sequencia = propostas.filter((p) => p.empresaId === empresaAtiva.id).length + 1;
     void agir(async () => {
+      exigirCota("propostas", propostas.length, limitesPlano.propostas);
       const criada = await colPropostas.criar(
         novaPropostaDeModeloProprio(modelo, empresaAtiva, {
           sequencia,
@@ -614,6 +664,7 @@ function AppPrivado({
   };
 
   const salvarComoModelo = async (dados: NovoModeloEmpresa) => {
+    exigirCota("modelos próprios", modelosProprios.length, limitesPlano.modelos);
     await colModelos.criar(dados);
     void registrarLog(dados.empresaId, "criou", "modelo", dados.nome, dados.descricao);
     await carregarTudo();
@@ -680,11 +731,15 @@ function AppPrivado({
   const duplicar = (origem: Proposta) => {
     const sequencia = propostas.filter((p) => p.empresaId === origem.empresaId).length + 1;
     void agir(async () => {
+      exigirCota("propostas", propostas.length, limitesPlano.propostas);
       const { id: _id, criado_em: _c, atualizado_em: _a, ...resto } = origem;
       const criada = await colPropostas.criar({
         ...resto,
         codigo: gerarCodigoProposta(sequencia),
         status: "rascunho",
+        aprovacaoInterna: origem.desconto >= 15 ? "pendente" : "dispensada",
+        aprovacaoNota: "",
+        aprovadaInternamenteEm: null,
         titulo: `${origem.titulo || "Proposta"} (cópia)`,
         emitida_em: new Date().toLocaleDateString("sv-SE"),
         itens: origem.itens.map((i) => ({ ...i, id: novoId() })),
@@ -733,6 +788,7 @@ function AppPrivado({
   };
 
   const criarCliente = async (dados: NovoCliente) => {
+    exigirCota("clientes", clientes.length, limitesPlano.clientes);
     await colClientes.criar(dados);
     void registrarLog(dados.empresaId, "criou", "cliente", dados.nome, dados.empresa || dados.email);
     await carregarTudo();
@@ -740,6 +796,7 @@ function AppPrivado({
 
   const importarClientesLote = async (itens: NovoCliente[]): Promise<number> => {
     if (!empresaAtiva || itens.length === 0) return 0;
+    exigirCota("clientes", clientes.length, limitesPlano.clientes, itens.length);
     const criados = await colClientes.criarLote(itens);
     void registrarLog(
       empresaAtiva.id,
@@ -770,6 +827,7 @@ function AppPrivado({
   };
 
   const criarServico = async (dados: NovoServico) => {
+    exigirCota("produtos e serviços", servicos.length, limitesPlano.catalogo);
     await colServicos.criar(dados);
     void registrarLog(dados.empresaId, "criou", "catalogo", dados.nome, dados.categoria);
     await carregarTudo();
@@ -777,6 +835,7 @@ function AppPrivado({
 
   const importarServicosLote = async (itens: NovoServico[]): Promise<number> => {
     if (!empresaAtiva || itens.length === 0) return 0;
+    exigirCota("produtos e serviços", servicos.length, limitesPlano.catalogo, itens.length);
     const criados = await colServicos.criarLote(itens);
     void registrarLog(
       empresaAtiva.id,
@@ -807,6 +866,7 @@ function AppPrivado({
   };
 
   const convidarMembro = async (dados: NovoMembroEquipe) => {
+    exigirCota("membros da equipe", membros.length + 1, limitesPlano.membros);
     const criado = await colMembros.criar(dados);
     setMembros((antigos) => [criado, ...antigos]);
     if (modoNuvem) {
@@ -892,6 +952,7 @@ function AppPrivado({
 
   return (
     <>
+      <Suspense fallback={<main className="p-8 text-sm text-[#63666f]">Carregando...</main>}>
       <LayoutWorkspace
         empresas={empresas}
         ativa={empresaAtiva}
@@ -919,6 +980,12 @@ function AppPrivado({
             servicos={servicosDaEmpresa}
             clientes={clientesDaEmpresa}
             assinatura={assinatura}
+            totais={{
+              propostas: propostas.length,
+              modelos: modelosProprios.length,
+              servicos: servicos.length,
+              clientes: clientes.length,
+            }}
             onAbrirProposta={setAberta}
             onNovaProposta={() => setModalNovaProposta(true)}
             onMudarAba={setAba}
@@ -947,6 +1014,8 @@ function AppPrivado({
           <Modelos
             empresa={empresaAtiva}
             modelosProprios={modelosDaEmpresa}
+            totalConta={modelosProprios.length}
+            limitePlano={limitesPlano.modelos}
             onUsarProprio={(m) => novaDeModeloProprio(m)}
             onUsarBase={(m) => nova(m)}
             onRemoverProprio={removerModeloProprio}
@@ -969,6 +1038,8 @@ function AppPrivado({
             empresa={empresaAtiva}
             clientes={clientesDaEmpresa}
             propostas={propostasDaEmpresa}
+            totalConta={clientes.length}
+            limitePlano={limitesPlano.clientes}
             onCriar={criarCliente}
             onImportarLote={importarClientesLote}
             onAtualizar={atualizarCliente}
@@ -981,6 +1052,8 @@ function AppPrivado({
           <Catalogo
             empresa={empresaAtiva}
             servicos={servicosDaEmpresa}
+            totalConta={servicos.length}
+            limitePlano={limitesPlano.catalogo}
             onCriar={criarServico}
             onImportarLote={importarServicosLote}
             onAtualizar={atualizarServico}
@@ -1003,6 +1076,13 @@ function AppPrivado({
             empresa={empresaAtiva}
             propostas={propostasDaEmpresa}
             modelosProprios={modelosDaEmpresa}
+            usoIaMes={logs.filter(
+              (l) =>
+                l.entidade === "ia" &&
+                new Date(l.criado_em).getTime() >=
+                  new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime(),
+            ).length}
+            limiteIaMes={limitesPlano.geracoesIa}
             onAbrirProposta={setAberta}
             onAtualizar={() => void carregarTudo()}
           />
@@ -1074,11 +1154,26 @@ function AppPrivado({
             onAtualizarMembro={atualizarMembro}
             onRemoverMembro={removerMembro}
             onSair={() => void sairDaConta()}
+            conta={{
+              propostas: propostas.length,
+              clientes: clientes.length,
+              servicos: servicos.length,
+              modelos: modelosProprios.length,
+              membros: membros.length,
+              usoIaMes: logs.filter(
+                (l) =>
+                  l.entidade === "ia" &&
+                  new Date(l.criado_em).getTime() >=
+                    new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime(),
+              ).length,
+              dados: { clientes, servicos, modelos: modelosProprios, logs, membros },
+            }}
           />
         )}
 
         {aba === "ajuda" && <CentralAjuda onIrParaAba={setAba} />}
       </LayoutWorkspace>
+      </Suspense>
 
       <BotaoSuporteFlutuante
         oculto={perfil.ocultarBotaoFlutuante}
@@ -1092,12 +1187,14 @@ function AppPrivado({
         onCriar={criarEmpresa}
       />
 
-      <OnboardingModal
-        aberto={onboardingAberto}
-        emailUsuario={sessao?.user?.email}
-        onConcluir={criarEmpresa}
-        onPular={() => setOnboardingAberto(false)}
-      />
+      {onboardingAberto && (
+        <OnboardingModal
+          aberto
+          emailUsuario={sessao?.user?.email}
+          onConcluir={concluirOnboarding}
+          onPular={() => setOnboardingAberto(false)}
+        />
+      )}
 
       <NovaPropostaModal
         aberto={modalNovaProposta || Boolean(clienteParaProposta)}

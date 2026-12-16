@@ -29,6 +29,7 @@ type Props = {
   servicos: ServicoCatalogo[];
   clientes: Cliente[];
   assinatura?: AssinaturaConta;
+  totais?: { propostas: number; modelos: number; servicos: number; clientes: number };
   onAbrirProposta: (id: string) => void;
   onNovaProposta: () => void;
   onMudarAba: (aba: AbaWorkspace) => void;
@@ -45,6 +46,7 @@ export function Dashboard({
   servicos,
   clientes,
   assinatura,
+  totais,
   onAbrirProposta,
   onNovaProposta,
   onMudarAba,
@@ -183,11 +185,17 @@ export function Dashboard({
   };
 
   const limitesPlano = cotasDaAssinatura(assinatura ?? mapearAssinaturaBanco(null));
+  const t = totais ?? {
+    propostas: propostas.length,
+    modelos: modelos.length,
+    servicos: servicos.length,
+    clientes: clientes.length,
+  };
   const cotas = [
-    { rotulo: "Propostas", atual: propostas.length, max: limitesPlano.propostas, aba: "propostas" as AbaWorkspace },
-    { rotulo: "Modelos próprios", atual: modelos.length, max: limitesPlano.modelos, aba: "modelos" as AbaWorkspace },
-    { rotulo: "Produtos e serviços", atual: servicos.length, max: limitesPlano.catalogo, aba: "catalogo" as AbaWorkspace },
-    { rotulo: "Clientes salvos", atual: clientes.length, max: limitesPlano.clientes, aba: "clientes" as AbaWorkspace },
+    { rotulo: "Propostas", atual: t.propostas, max: limitesPlano.propostas, aba: "propostas" as AbaWorkspace },
+    { rotulo: "Modelos próprios", atual: t.modelos, max: limitesPlano.modelos, aba: "modelos" as AbaWorkspace },
+    { rotulo: "Produtos e serviços", atual: t.servicos, max: limitesPlano.catalogo, aba: "catalogo" as AbaWorkspace },
+    { rotulo: "Clientes salvos", atual: t.clientes, max: limitesPlano.clientes, aba: "clientes" as AbaWorkspace },
     { rotulo: "Áreas de trabalho", atual: empresasTotal, max: limitesPlano.empresas, aba: "empresas" as AbaWorkspace },
   ];
 

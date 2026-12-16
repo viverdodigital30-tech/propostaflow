@@ -70,6 +70,7 @@ export type Empresa = {
   redesSociais?: RedesSociaisEmpresa;
   rodapeTexto?: string;
   ocultarSelo?: boolean;
+  dominioCustomizado?: string;
   estiloCard?: EstiloCardMarca;
   exemplo?: boolean;
 };
@@ -157,6 +158,10 @@ export type Proposta = {
   empresaCidade?: string;
   empresaLogo?: string;
   empresaContato: string;
+  empresaSiteUrl?: string;
+  empresaEndereco?: string;
+  empresaArtigoMarca?: ArtigoMarca;
+  empresaEstiloCard?: EstiloCardMarca;
   assinaturaNome?: string;
   clienteNome: string;
   clienteEmpresa: string;
@@ -208,7 +213,7 @@ export type NovoMembroEquipe = Omit<MembroEquipe, "id" | "criado_em" | "atualiza
 export type PreferenciaCanalNotificacao = {
   plataforma: boolean;
   email: boolean;
-  whatsapp: boolean;
+  whatsapp?: boolean;
 };
 
 export type PerfilConta = {
@@ -234,7 +239,7 @@ export type LogAtividade = {
   atualizado_em?: string;
   empresaId: string;
   acao: "criou" | "editou" | "enviou" | "aprovou" | "excluiu" | "importou";
-  entidade: "proposta" | "cliente" | "catalogo" | "modelo" | "empresa";
+  entidade: "proposta" | "cliente" | "catalogo" | "modelo" | "empresa" | "ia";
   itemNome: string;
   detalhes: string;
 };

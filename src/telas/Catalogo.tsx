@@ -18,6 +18,8 @@ import { brl } from "../lib/util";
 type Props = {
   empresa: Empresa;
   servicos: ServicoCatalogo[];
+  totalConta?: number;
+  limitePlano?: number;
   onCriar: (dados: NovoServico) => Promise<void>;
   onImportarLote: (itens: NovoServico[]) => Promise<number>;
   onAtualizar: (id: string, dados: Partial<ServicoCatalogo>) => Promise<void>;
@@ -36,6 +38,8 @@ const ROTULO_TIPO: Record<TipoItemCatalogo, string> = {
 export function Catalogo({
   empresa,
   servicos,
+  totalConta,
+  limitePlano = 500,
   onCriar,
   onImportarLote,
   onAtualizar,
@@ -194,7 +198,7 @@ export function Catalogo({
             Produtos & Serviços
           </h1>
           <span className="hidden rounded border border-[var(--border-soft)] bg-[var(--sidebar-bg)] px-2 py-0.5 text-xs text-[var(--ink-dim)] sm:inline tabular-nums">
-            Catálogo {servicos.length}/500
+            Catálogo {totalConta ?? servicos.length}/{limitePlano}
           </span>
         </div>
 

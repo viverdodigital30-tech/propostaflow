@@ -1,4 +1,4 @@
-import type { Proposta } from "../lib/tipos";
+import type { Empresa, Proposta } from "../lib/tipos";
 import { varsDoTema } from "../lib/temas";
 import { LogoPropostaFlow } from "./LogoPropostaFlow";
 import {
@@ -11,10 +11,19 @@ import {
   valorDesconto,
 } from "../lib/util";
 
-function BlocoEditorial({ titulo, texto }: { titulo: string; texto: string }) {
+function BlocoEditorial({
+  titulo,
+  texto,
+  secao,
+}: {
+  titulo: string;
+  texto: string;
+  secao?: string;
+}) {
   if (!texto.trim()) return null;
   return (
     <section
+      data-secao={secao}
       className="grid gap-2 border-t pt-6 sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-8"
       style={{ breakInside: "avoid", borderColor: "var(--border-soft)" }}
     >
@@ -26,12 +35,28 @@ function BlocoEditorial({ titulo, texto }: { titulo: string; texto: string }) {
   );
 }
 
-export function Preview({ p }: { p: Proposta }) {
+export function Preview({ p, empresa }: { p: Proposta; empresa?: Empresa }) {
   const desc = valorDesconto(p);
   const fin = resumoFinanceiro(p);
   const datas = datasProposta(p);
   const editorial = p.estiloFonte === "editorial";
-  const rodapeEmpresa = [p.empresaDocumento, p.empresaCidade, p.empresaContato]
+  const siteUrl = (empresa?.siteUrl ?? p.empresaSiteUrl ?? "").trim();
+  const endereco = (empresa?.endereco ?? p.empresaEndereco ?? "").trim();
+  const estilo = empresa?.estiloCard ?? p.empresaEstiloCard ?? {};
+  const raio = estilo.raio === "reto" ? "4px" : estilo.raio === "amplo" ? "16px" : "8px";
+  const bordaCard =
+    estilo.borda === "nenhuma"
+      ? "1px solid transparent"
+      : estilo.borda === "marcada"
+        ? "1px solid var(--border-strong)"
+        : "1px solid var(--border-soft)";
+  const sombraCard =
+    estilo.sombra === "destaque"
+      ? "0 8px 24px -10px rgba(0,0,0,0.28)"
+      : estilo.sombra === "nenhuma"
+        ? "none"
+        : "0 1px 3px rgba(0,0,0,0.08)";
+  const rodapeEmpresa = [p.empresaDocumento, endereco, p.empresaCidade, p.empresaContato, siteUrl]
     .map((x) => x?.trim())
     .filter(Boolean)
     .join(" · ");
@@ -40,7 +65,7 @@ export function Preview({ p }: { p: Proposta }) {
     <div className="a4-fora min-w-0 w-full">
       <div
         id="a4-print"
-        className="a4-papel mx-auto w-full max-w-[794px] overflow-hidden break-words rounded-sm border print:rounded-none print:border-0 print:shadow-none"
+        className="a4-papel mx-auto w-full max-w-[794px] break-words rounded-sm border print:overflow-visible print:rounded-none print:border-0 print:shadow-none"
         style={{
           ...varsDoTema(p.tema, p.corMarca),
           background: "var(--paper)",
@@ -126,11 +151,12 @@ export function Preview({ p }: { p: Proposta }) {
           </header>
 
           <div className="space-y-7">
-            <BlocoEditorial titulo="Apresentação" texto={p.apresentacao} />
-            <BlocoEditorial titulo="Contexto e desafio" texto={p.problema} />
-            <BlocoEditorial titulo="Solução proposta" texto={p.solucao} />
+            <BlocoEditorial titulo="Apresentação" texto={p.apresentacao} secao="apresentacao" />
+            <BlocoEditorial titulo="Contexto e desafio" texto={p.problema} secao="diagnostico" />
+            <BlocoEditorial titulo="Solução proposta" texto={p.solucao} secao="diagnostico" />
 
             <section
+              data-secao="investimento"
               className="border-t pt-6"
               style={{ breakInside: "avoid", borderColor: "var(--border-soft)" }}
             >
@@ -144,8 +170,8 @@ export function Preview({ p }: { p: Proposta }) {
               </div>
 
               <div
-                className="overflow-x-auto rounded-md border print:overflow-visible"
-                style={{ borderColor: "var(--border-soft)" }}
+                className="overflow-x-auto border print:overflow-visible"
+                style={{ borderColor: "var(--border-soft)", borderRadius: raio, border: bordaCard, boxShadow: sombraCard }}
               >
                 <table className="w-full text-xs sm:text-[13px] tabular-nums">
                   <thead>
@@ -199,8 +225,8 @@ export function Preview({ p }: { p: Proposta }) {
 
               <div className="mt-4 flex justify-end">
                 <div
-                  className="w-full max-w-xs space-y-1.5 rounded-md p-4 text-xs tabular-nums"
-                  style={{ backgroundColor: "var(--paper-2)" }}
+                  className="w-full max-w-xs space-y-1.5 p-4 text-xs tabular-nums"
+                  style={{ backgroundColor: "var(--paper-2)", borderRadius: raio, border: bordaCard, boxShadow: sombraCard }}
                 >
                   {desc > 0 && (
                     <>
@@ -253,6 +279,7 @@ export function Preview({ p }: { p: Proposta }) {
 
             {(p.prazo.trim() || p.pagamento.trim()) && (
               <section
+                data-secao="condicoes"
                 className="grid gap-6 border-t pt-6 sm:grid-cols-2"
                 style={{ breakInside: "avoid", borderColor: "var(--border-soft)" }}
               >
@@ -275,7 +302,7 @@ export function Preview({ p }: { p: Proposta }) {
               </section>
             )}
 
-            <BlocoEditorial titulo="Condições gerais" texto={p.condicoes} />
+            <BlocoEditorial titulo="Condições gerais" texto={p.condicoes} secao="condicoes" />
 
             <section
               className="grid grid-cols-2 gap-8 pt-12 text-xs sm:gap-14"
@@ -339,7 +366,7 @@ export function Preview({ p }: { p: Proposta }) {
                 {rodapeEmpresa && <p>{rodapeEmpresa}</p>}
                 {p.rodapeTexto?.trim() && <p>{p.rodapeTexto.trim()}</p>}
                 {!p.ocultarSelo && (
-                  <p className="inline-flex items-center justify-center gap-1.5 pt-1.5 text-[10px] opacity-75 print:hidden">
+                  <p className="inline-flex items-center justify-center gap-1.5 pt-1.5 text-[10px] opacity-75">
                     <LogoPropostaFlow
                       variante="icone"
                       fundo={p.tema.startsWith("dark-") ? "escuro" : "claro"}

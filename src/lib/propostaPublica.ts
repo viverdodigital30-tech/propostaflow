@@ -108,6 +108,52 @@ export async function registrarAceitePublico(
   };
 }
 
+export async function enviarTelemetriaLeitura(
+  token: string,
+  dados: {
+    secoes: Record<string, number>;
+    scrollPct: number;
+    dispositivo: string;
+    sessaoId: string;
+  },
+): Promise<void> {
+  if (!modoNuvem || !supabase) return;
+  try {
+    await supabase.rpc("registrar_telemetria_proposta", {
+      p_token: token.trim(),
+      p_secoes: dados.secoes,
+      p_dispositivo: dados.dispositivo,
+      p_scroll_pct: Math.round(dados.scrollPct),
+      p_sessao_id: dados.sessaoId,
+    });
+  } catch {
+    // Telemetria nunca interrompe a leitura do cliente
+  }
+}
+
+export async function listarTelemetriaPropostas(
+  propostaIds: string[],
+): Promise<EventoProposta[]> {
+  if (!modoNuvem || !supabase || propostaIds.length === 0) return [];
+  const { data, error } = await supabase
+    .from("proposta_eventos")
+    .select("id, proposta_id, tipo, descricao, metadata, criado_em")
+    .in("proposta_id", propostaIds.slice(0, 100))
+    .eq("tipo", "telemetria_leitura")
+    .order("criado_em", { ascending: false })
+    .limit(60);
+
+  if (error || !data) return [];
+  return data.map((row: any) => ({
+    id: row.id,
+    propostaId: row.proposta_id,
+    tipo: row.tipo,
+    descricao: row.descricao,
+    metadata: row.metadata ?? {},
+    criado_em: row.criado_em,
+  }));
+}
+
 export async function listarEventosProposta(propostaId: string): Promise<EventoProposta[]> {
   if (!modoNuvem || !supabase) return [];
   const { data, error } = await supabase
@@ -115,7 +161,7 @@ export async function listarEventosProposta(propostaId: string): Promise<EventoP
     .select("id, proposta_id, tipo, descricao, metadata, criado_em")
     .eq("proposta_id", propostaId)
     .order("criado_em", { ascending: false })
-    .limit(12);
+    .limit(40);
 
   if (error || !data) return [];
   return data.map((row: any) => ({

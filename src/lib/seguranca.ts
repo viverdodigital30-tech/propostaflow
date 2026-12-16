@@ -135,6 +135,32 @@ export async function enviarCodigoVerificacaoEmail(): Promise<{
   return { ok: true };
 }
 
+async function chamarVerificacao(body: Record<string, unknown>): Promise<{ ok: boolean; erro?: string }> {
+  if (!supabase) return { ok: false, erro: "Conexão indisponível." };
+  const { data, error } = await supabase.functions.invoke("verificacao-email", { body });
+  const payload = await extrairJsonFuncao(error, data);
+  if (error || !payload?.ok) {
+    return { ok: false, erro: payload?.erro || "Não foi possível concluir a operação. Tente novamente." };
+  }
+  return { ok: true };
+}
+
+export function registrarContaSegura(dados: { email: string; senha: string; nome: string }) {
+  return chamarVerificacao({ acao: "registrar_conta", ...dados });
+}
+
+export function solicitarRecuperacaoSenha(email: string) {
+  return chamarVerificacao({ acao: "solicitar_recuperacao", email });
+}
+
+export function confirmarRecuperacaoSenha(dados: { email: string; codigo: string; novaSenha: string }) {
+  return chamarVerificacao({ acao: "confirmar_recuperacao", ...dados });
+}
+
+export function excluirContaDefinitivamente() {
+  return chamarVerificacao({ acao: "excluir_conta", confirmacao: "EXCLUIR" });
+}
+
 export async function confirmarCodigoVerificacaoEmail(
   codigo: string,
 ): Promise<{ ok: boolean; erro?: string }> {

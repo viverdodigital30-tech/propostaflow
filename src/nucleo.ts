@@ -223,6 +223,9 @@ export const arquivos = {
     if (!arquivo || tipo.indexOf("image/") !== 0 || tipo.indexOf("svg") >= 0) {
       throw new Error("Só é possível enviar imagens JPG, PNG, WebP ou GIF.");
     }
+    if (arquivo.size > 5 * 1024 * 1024) {
+      throw new Error("A imagem excede o limite máximo de 5 MB.");
+    }
 
     if (supabaseAtivo && supabase) {
       const { data: userData } = await supabase.auth.getUser();
@@ -255,26 +258,4 @@ export const arquivos = {
   },
 };
 
-const SO_NO_BUILDER = "Conecte um provedor ou backend para ativar este recurso.";
 export const compartilhados = { colecao: db.colecao, observar: db.observar };
-export const evoluir = {
-  conectar(_conector: string) {
-    window.open("https://app.nucleodeia.com/estudio?aba=conectores", "_blank", "noopener,noreferrer");
-  },
-  personalizar(pedido: string) {
-    if (typeof pedido !== "string" || !pedido.trim() || pedido.length > 2000) return;
-    const destino = new URL(ORIGEM_DO_BUILDER || "https://app.nucleodeia.com/estudio");
-    if (ORIGEM_DO_BUILDER) destino.searchParams.set("sugestao", pedido.trim());
-    window.open(destino.toString(), "_blank", "noopener,noreferrer");
-  },
-};
-export const conexoes = {
-  async chamar(): Promise<any> {
-    throw new Error(SO_NO_BUILDER);
-  },
-};
-export const ia = {
-  async perguntar(): Promise<any> {
-    throw new Error(SO_NO_BUILDER);
-  },
-};

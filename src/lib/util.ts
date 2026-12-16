@@ -2,7 +2,7 @@ import { addDays, format, parseISO } from "date-fns";
 import type { Item, Proposta } from "./tipos";
 
 export const brl = (v: number) =>
-  v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  (Number.isFinite(v) ? v : 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 export const subtotal = (itens: Item[]) =>
   itens.reduce((s, i) => s + (i.qtd || 0) * (i.preco || 0), 0);
@@ -49,7 +49,8 @@ export const emissao = (p: Proposta) =>
   p.emitida_em || p.criado_em?.slice(0, 10) || format(new Date(), "yyyy-MM-dd");
 
 export const datasProposta = (p: Proposta) => {
-  const dia = parseISO(emissao(p));
+  let dia = parseISO(emissao(p));
+  if (Number.isNaN(dia.getTime())) dia = new Date();
   const vencimento = addDays(dia, Math.max(0, p.validade || 0));
   const hojeInicio = new Date();
   hojeInicio.setHours(0, 0, 0, 0);
@@ -86,7 +87,7 @@ export const urlPublicaProposta = (token?: string): string => {
 };
 
 export const linkWhatsApp = (p: Proposta) => {
-  const tel = p.clienteTelefone.replace(/\D/g, "");
+  const tel = p.clienteTelefone.replace(/\D/g, "").replace(/^0+/, "");
   const nome = p.clienteNome || "tudo bem";
   const valor = formatarResumoValor(p);
   const linkPublico =

@@ -189,11 +189,25 @@ export function Editor({
   const prontos = pontosRevisao.filter(Boolean).length;
   const corAtiva = p.corMarca ?? empresa.corMarca;
   const st = infoStatus(p.status);
+  const bloqueadoPorAprovacao =
+    p.aprovacaoInterna === "pendente" || p.aprovacaoInterna === "rejeitada";
+  const [avisoBloqueio, setAvisoBloqueio] = useState("");
+
+  const mudarStatusEditor = (novo: StatusProposta) => {
+    if (bloqueadoPorAprovacao && novo !== "rascunho" && novo !== "recusada") {
+      setAvisoBloqueio(
+        "Aprovação interna pendente: a proposta só pode ser enviada depois de aprovada na aba Aprovações.",
+      );
+      setTimeout(() => setAvisoBloqueio(""), 4500);
+      return;
+    }
+    set({ status: novo });
+  };
 
   return (
     <div
       style={varsDoTema(empresa.temaPadrao, corAtiva)}
-      className="flex min-h-screen flex-col bg-[var(--app-bg)] text-[var(--ink)] lg:h-screen lg:overflow-hidden"
+      className="flex min-h-screen flex-col bg-[var(--app-bg)] text-[var(--ink)] lg:h-screen lg:overflow-hidden print:block print:h-auto print:overflow-visible"
     >
       <EstilosImpressao />
 
@@ -253,7 +267,7 @@ export function Editor({
             <select
               aria-label="Situação da proposta"
               value={p.status ?? "rascunho"}
-              onChange={(e) => set({ status: e.target.value as StatusProposta })}
+              onChange={(e) => mudarStatusEditor(e.target.value as StatusProposta)}
               className="cursor-pointer bg-transparent text-xs font-medium text-[var(--ink)] focus:outline-none"
             >
               {STATUS_PROPOSTA.map((item) => (
@@ -340,12 +354,28 @@ export function Editor({
           </button>
 
           <a
-            href={linkWhatsApp(p)}
+            href={bloqueadoPorAprovacao ? undefined : linkWhatsApp(p)}
             target="_blank"
             rel="noreferrer"
-            title="Enviar resumo no WhatsApp"
+            aria-disabled={bloqueadoPorAprovacao}
+            onClick={(e) => {
+              if (bloqueadoPorAprovacao) {
+                e.preventDefault();
+                setAvisoBloqueio(
+                  "Aprovação interna pendente: envio por WhatsApp liberado somente após aprovação.",
+                );
+                setTimeout(() => setAvisoBloqueio(""), 4500);
+              }
+            }}
+            title={
+              bloqueadoPorAprovacao
+                ? "Envio bloqueado até a aprovação interna"
+                : "Enviar resumo no WhatsApp"
+            }
             aria-label="Enviar resumo no WhatsApp"
-            className="flex h-9 w-9 items-center justify-center rounded-md border border-[var(--border-soft)] text-[var(--ink-dim)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:text-[var(--ink)]"
+            className={`flex h-9 w-9 items-center justify-center rounded-md border border-[var(--border-soft)] text-[var(--ink-dim)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:text-[var(--ink)] ${
+              bloqueadoPorAprovacao ? "cursor-not-allowed opacity-50" : ""
+            }`}
           >
             <MessageCircle size={16} />
           </a>
@@ -360,6 +390,12 @@ export function Editor({
           </button>
         </div>
       </header>
+
+      {avisoBloqueio && (
+        <div className="border-b border-amber-500/30 bg-amber-500/10 px-5 py-2 text-xs font-medium text-amber-700 print:hidden">
+          {avisoBloqueio}
+        </div>
+      )}
 
       {avisoModelo && (
         <div
@@ -385,7 +421,7 @@ export function Editor({
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 pb-[calc(3.75rem+env(safe-area-inset-bottom))] lg:pb-0">
+      <div className="flex min-h-0 flex-1 pb-[calc(3.75rem+env(safe-area-inset-bottom))] lg:pb-0 print:block print:pb-0">
         <aside
           className={`${
             abaMobile === "editar" ? "flex" : "hidden lg:flex"
@@ -463,9 +499,9 @@ export function Editor({
         <section
           className={`${
             abaMobile === "ver" ? "block" : "hidden lg:block"
-          } studio-canvas min-w-0 flex-1 overflow-y-auto p-4 sm:p-8 lg:p-10 print:bg-white print:p-0`}
+          } studio-canvas min-w-0 flex-1 overflow-y-auto p-4 sm:p-8 lg:p-10 print:block print:overflow-visible print:bg-white print:p-0`}
         >
-          <Preview p={p} />
+          <Preview p={p} empresa={empresa} />
         </section>
       </div>
 

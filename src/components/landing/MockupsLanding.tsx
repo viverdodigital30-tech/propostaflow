@@ -595,15 +595,15 @@ export function InsightsSessaoMockup() {
                 quando: "Hoje às 14:20",
                 pct: "100%",
                 dur: "54s",
-                dev: "Computador · Chrome 124 · Windows 11",
-                loc: "São Paulo, SP",
+                dev: "Computador · Chrome · Windows",
+                detalhe: "Foco principal: Investimento",
               },
               {
                 quando: "Hoje às 11:08",
                 pct: "92%",
                 dur: "48s",
-                dev: "Celular · Safari 17 · iOS 17",
-                loc: "São Paulo, SP",
+                dev: "Celular · Safari · iOS",
+                detalhe: "Foco principal: Solução proposta",
               },
             ].map((a) => (
               <div
@@ -617,20 +617,20 @@ export function InsightsSessaoMockup() {
                   </span>
                 </div>
                 <p className="mt-1 text-slate-500">{a.dev}</p>
-                <p className="mt-0.5 text-slate-400">📍 {a.loc}</p>
+                <p className="mt-0.5 text-slate-400">{a.detalhe}</p>
               </div>
             ))}
           </div>
 
-          {/* Interactive Replay Player */}
+          {/* Interactive Reading Telemetry Panel */}
           <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3 lg:col-span-7">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[11px] font-bold text-slate-900">▶ Replay da sessão real</p>
+              <p className="text-[11px] font-bold text-slate-900">Telemetria de leitura ao vivo</p>
               <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-[10px]">
                 {(
                   [
-                    ["replay", "Replay"],
-                    ["cliques", "Cliques"],
+                    ["replay", "Blocos"],
+                    ["cliques", "Valores"],
                     ["mapa", "Foco"],
                   ] as const
                 ).map(([id, rot]) => (
@@ -650,14 +650,14 @@ export function InsightsSessaoMockup() {
               </div>
             </div>
 
-            {/* Simulated Proposal Viewport inside Player */}
+            {/* Simulated Proposal Viewport inside Telemetry Panel */}
             <div className="relative mt-2.5 overflow-hidden rounded-lg border border-slate-200 bg-white p-3 text-[11px]">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#0284c7]">
                   Investimento
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-600">
-                  <span className="h-1.5 w-1.5 rounded-full bg-rose-500" /> GRAVAÇÃO
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> MONITORADO
                 </span>
               </div>
               <p className="mt-1 font-bold text-slate-900">Implementação Comercial Completa</p>
@@ -1346,7 +1346,7 @@ export function CertificadoComplianceMockup() {
           {[
             ["SIGNATÁRIO", "Fernanda Alencar · CPF ***.418.920-**"],
             ["DATA E HORA OFICIAL", "03/12/2026 às 14:32:18 (BRT / UTC-3)"],
-            ["LOCALIZAÇÃO & REDE", "São Paulo, SP · Conexão TLS 1.3 verificada"],
+            ["CONEXÃO & SEGURANÇA", "Link exclusivo · Criptografia TLS 1.3 verificada"],
             ["DISPOSITIVO", "Chrome 131 · macOS Sequoia · Consentimento explícito"],
           ].map(([rot, val]) => (
             <div key={rot} className="flex flex-col justify-between gap-1 py-2.5 sm:flex-row">

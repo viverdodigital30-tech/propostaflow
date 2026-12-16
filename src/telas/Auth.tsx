@@ -1,7 +1,13 @@
 import { useMemo, useState } from "react";
 import { ArrowRight, Check, Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
 import { supabase } from "../lib/supabase";
-import { avaliarForcaSenha, verificarSenhaVazada } from "../lib/seguranca";
+import {
+  avaliarForcaSenha,
+  confirmarRecuperacaoSenha,
+  registrarContaSegura,
+  solicitarRecuperacaoSenha,
+  verificarSenhaVazada,
+} from "../lib/seguranca";
 import { LogoPropostaFlow } from "../components/LogoPropostaFlow";
 
 type Modo = "entrar" | "criar" | "recuperar";
@@ -20,6 +26,8 @@ export function Auth({ modoInicial = "entrar", onVoltarLanding }: Props) {
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState("");
   const [aviso, setAviso] = useState("");
+  const [codigoEnviado, setCodigoEnviado] = useState(false);
+  const [codigoRec, setCodigoRec] = useState("");
 
   const forcaSenha = useMemo(() => avaliarForcaSenha(senha), [senha]);
 
@@ -37,11 +45,38 @@ export function Auth({ modoInicial = "entrar", onVoltarLanding }: Props) {
     try {
       setCarregando(true);
       if (modo === "recuperar") {
-        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-          redirectTo: window.location.origin,
+        if (!codigoEnviado) {
+          const r = await solicitarRecuperacaoSenha(email.trim().toLowerCase());
+          if (!r.ok) {
+            setErro(r.erro || "Não foi possível enviar o código.");
+            return;
+          }
+          setCodigoEnviado(true);
+          setAviso("Se o e-mail estiver cadastrado, enviamos um código de 6 dígitos. Ele vale por 10 minutos.");
+          return;
+        }
+        if (!forcaSenha.valida) {
+          setErro(forcaSenha.mensagemErro);
+          return;
+        }
+        if (await verificarSenhaVazada(senha)) {
+          setErro("Esta senha já apareceu em vazamentos públicos. Escolha uma senha exclusiva.");
+          return;
+        }
+        const r = await confirmarRecuperacaoSenha({
+          email: email.trim().toLowerCase(),
+          codigo: codigoRec,
+          novaSenha: senha,
         });
-        if (error) throw error;
-        setAviso("Enviamos um link de redefinição para o seu e-mail.");
+        if (!r.ok) {
+          setErro(r.erro || "Código inválido ou expirado.");
+          return;
+        }
+        setSenha("");
+        setCodigoRec("");
+        setCodigoEnviado(false);
+        setModo("entrar");
+        setAviso("Senha redefinida com sucesso. Entre com a nova senha.");
         return;
       }
 
@@ -59,20 +94,18 @@ export function Auth({ modoInicial = "entrar", onVoltarLanding }: Props) {
         }
 
         const senhaDigitada = senha;
+        const emailLimpo = email.trim().toLowerCase();
+        const reg = await registrarContaSegura({ email: emailLimpo, senha: senhaDigitada, nome: nome.trim() });
+        if (!reg.ok) {
+          setErro(reg.erro || "Não foi possível criar a conta.");
+          return;
+        }
         setSenha("");
-
-        const { data, error } = await supabase.auth.signUp({
-          email: email.trim().toLowerCase(),
+        const { error } = await supabase.auth.signInWithPassword({
+          email: emailLimpo,
           password: senhaDigitada,
-          options: { data: { nome: nome.trim() } },
         });
         if (error) throw error;
-        if (!data.session) {
-          setAviso(
-            "Conta criada com criptografia irreversível. Confirme o e-mail recebido para liberar o acesso.",
-          );
-          setModo("entrar");
-        }
         return;
       }
 
@@ -155,7 +188,7 @@ export function Auth({ modoInicial = "entrar", onVoltarLanding }: Props) {
             <p className="mt-1 text-sm text-[#63666f]">
               {modo === "entrar" && "Acesse seus ambientes, catálogo e propostas."}
               {modo === "criar" && "Comece gratuitamente e configure sua primeira empresa."}
-              {modo === "recuperar" && "Informe seu e-mail para receber o link de recuperação."}
+              {modo === "recuperar" && "Informe seu e-mail para receber um código de 6 dígitos."}
             </p>
           </div>
 
@@ -186,10 +219,32 @@ export function Auth({ modoInicial = "entrar", onVoltarLanding }: Props) {
               />
             </label>
 
-            {modo !== "recuperar" && (
+            {modo === "recuperar" && codigoEnviado && (
+              <label className="block space-y-1.5">
+                <span className="text-xs font-medium text-[#63666f]">Código de 6 dígitos</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  value={codigoRec}
+                  onChange={(e) => setCodigoRec(e.target.value.replace(/\D/g, ""))}
+                  placeholder="000000"
+                  className="h-10 w-full rounded-md border border-black/15 bg-white px-3 text-sm tracking-[0.3em] text-[#09090b] focus:border-[#09090b] focus:outline-none"
+                />
+              </label>
+            )}
+
+            {(modo === "entrar" || modo === "criar" || (modo === "recuperar" && codigoEnviado)) && (
               <label className="block space-y-1.5">
                 <div className="flex items-center justify-between">
+                {modo === "criar" || modo === "recuperar" ? (
+                  <span className="text-xs font-medium text-[#63666f]">
+                    {modo === "recuperar" ? "Nova senha" : "Senha"}
+                  </span>
+                ) : (
                   <span className="text-xs font-medium text-[#63666f]">Senha</span>
+                )}
                   {modo === "entrar" && (
                     <button
                       type="button"
@@ -293,7 +348,7 @@ export function Auth({ modoInicial = "entrar", onVoltarLanding }: Props) {
                   <span>
                     {modo === "entrar" && "Entrar"}
                     {modo === "criar" && "Criar conta"}
-                    {modo === "recuperar" && "Enviar link"}
+                    {modo === "recuperar" && (codigoEnviado ? "Redefinir senha" : "Enviar código")}
                   </span>
                   <ArrowRight size={15} />
                 </>

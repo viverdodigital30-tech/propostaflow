@@ -147,14 +147,14 @@ const PLANOS = [
     cta: "Falar com consultor",
     estiloBotao: "dark" as const,
     limites: [
-      ["Áreas de Trabalho", "20+"],
-      ["Membros", "100+"],
-      ["Propostas", "2.000+"],
-      ["Modelos", "100+"],
-      ["Produtos & Serviços", "1.000+"],
-      ["Clientes", "1.000+"],
+      ["Áreas de Trabalho", "30"],
+      ["Membros", "200"],
+      ["Propostas", "5.000"],
+      ["Modelos", "200"],
+      ["Produtos & Serviços", "2.000"],
+      ["Clientes", "5.000"],
       ["Armazenamento", "20 GB+"],
-      ["Créditos de IA / mês", "1.000+"],
+      ["Créditos de IA / mês", "2.000"],
     ],
     recursos: [
       "Tudo do plano Pro",
@@ -218,7 +218,7 @@ const FAQ_ITENS = [
   },
   {
     p: "Qual é a economia ao optar pelo ciclo anual?",
-    r: "Na modalidade anual você garante 20% de desconto em relação ao valor mensal avulso em qualquer plano profissional.",
+    r: "Na modalidade anual você garante até 20% de desconto em relação ao valor mensal avulso nos planos profissionais.",
   },
   {
     p: "Posso alterar de categoria ou cancelar a assinatura quando desejar?",
@@ -544,10 +544,10 @@ export function Landing({ logado, onIrParaApp }: Props) {
 
               <ul className="mt-8 space-y-4">
                 {[
-                  [Play, "Simulação fiel da jornada de leitura"],
-                  [TrendingUp, "Tempo de permanência em cada bloco"],
-                  [MapPin, "Origem, horário e aparelho de cada visita"],
-                  [Bell, "Notificação instantânea a cada reabertura"],
+                  [Play, "Telemetria de leitura por seção da proposta"],
+                  [TrendingUp, "Percentual de rolagem e permanência em cada bloco"],
+                  [MapPin, "Dispositivo, navegador e horário de cada visita"],
+                  [Bell, "Notificação instantânea por e-mail a cada abertura"],
                 ].map(([Icone, texto]: any) => (
                   <li key={texto} className="flex items-center gap-3.5">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-50 text-[#0284c7]">

@@ -47,9 +47,12 @@ export function CompartilharModal({
   if (!aberto) return null;
 
   const ativo = Boolean(proposta.publicoAtivo && proposta.publicToken);
+  const bloqueado =
+    proposta.aprovacaoInterna === "pendente" || proposta.aprovacaoInterna === "rejeitada";
   const url = ativo ? urlPublicaProposta(proposta.publicToken) : "";
 
   const alternarLink = async () => {
+    if (bloqueado && !ativo) return;
     try {
       setSalvando(true);
       if (ativo) {
@@ -119,12 +122,17 @@ export function CompartilharModal({
                   ? "O cliente abre sem login, baixa em PDF e formaliza o aceite com hash SHA-256."
                   : "Ative para gerar um link exclusivo com rastreamento de abertura e aceite online."}
               </p>
+              {bloqueado && !ativo && (
+                <p className="mt-1 text-xs font-medium text-amber-600">
+                  Link bloqueado: a proposta aguarda aprovação interna.
+                </p>
+              )}
             </div>
             <button
               type="button"
               role="switch"
               aria-checked={ativo}
-              disabled={salvando}
+              disabled={salvando || (bloqueado && !ativo)}
               onClick={() => void alternarLink()}
               className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-150 disabled:opacity-60 ${
                 ativo ? "bg-[var(--accent)]" : "bg-[var(--border-strong)]"

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, CheckCircle2, FileDown, Loader2, ShieldCheck } from "lucide-react";
 import { format } from "date-fns";
 import type { Proposta } from "../lib/tipos";
-import { buscarPropostaPublica, registrarAceitePublico } from "../lib/propostaPublica";
+import { buscarPropostaPublica, enviarTelemetriaLeitura, registrarAceitePublico } from "../lib/propostaPublica";
 import { dispararNotificacaoProposta } from "../lib/assinatura";
 import { varsDoTema } from "../lib/temas";
 import { datasProposta, formatarResumoValor } from "../lib/util";
@@ -29,6 +29,95 @@ export function PropostaPublica({ token }: Props) {
 
   const carregou = useRef(false);
   const secaoAceiteRef = useRef<HTMLDivElement>(null);
+  const tempos = useRef<Record<string, number>>({
+    apresentacao: 0,
+    diagnostico: 0,
+    investimento: 0,
+    condicoes: 0,
+  });
+  const maxScroll = useRef(0);
+  const sujo = useRef(false);
+  const sessaoId = useRef(
+    typeof crypto !== "undefined" && crypto.randomUUID
+      ? crypto.randomUUID()
+      : String(Date.now()) + Math.random().toString(36).slice(2),
+  );
+
+  useEffect(() => {
+    if (!proposta) return;
+    const ua = navigator.userAgent;
+    const so = /Windows/i.test(ua)
+      ? "Windows"
+      : /Android/i.test(ua)
+        ? "Android"
+        : /iPhone|iPad|iOS/i.test(ua)
+          ? "iOS"
+          : /Mac OS/i.test(ua)
+            ? "macOS"
+            : /Linux/i.test(ua)
+              ? "Linux"
+              : "Outro";
+    const nav = /Edg\//i.test(ua)
+      ? "Edge"
+      : /OPR\//i.test(ua)
+        ? "Opera"
+        : /Chrome\//i.test(ua)
+          ? "Chrome"
+          : /Firefox\//i.test(ua)
+            ? "Firefox"
+            : /Safari\//i.test(ua)
+              ? "Safari"
+              : "Navegador";
+    const tipo = /Mobi|Android|iPhone/i.test(ua) ? "Celular" : /iPad|Tablet/i.test(ua) ? "Tablet" : "Computador";
+    const dispositivo = `${tipo} · ${nav} · ${so}`;
+
+    const medir = () => {
+      if (document.visibilityState !== "visible") return;
+      const alturaTotal = document.documentElement.scrollHeight - window.innerHeight;
+      if (alturaTotal > 0) {
+        const pct = Math.min(100, ((window.scrollY + window.innerHeight) / document.documentElement.scrollHeight) * 100);
+        maxScroll.current = Math.max(maxScroll.current, pct);
+      } else {
+        maxScroll.current = 100;
+      }
+      const centro = window.innerHeight * 0.45;
+      let atual: string | null = null;
+      document.querySelectorAll<HTMLElement>("[data-secao]").forEach((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.top <= centro && r.bottom >= centro) atual = el.dataset.secao || null;
+      });
+      if (atual && atual in tempos.current) {
+        tempos.current[atual] += 1;
+        sujo.current = true;
+      }
+    };
+
+    const enviar = () => {
+      if (!sujo.current && maxScroll.current < 5) return;
+      sujo.current = false;
+      void enviarTelemetriaLeitura(token, {
+        secoes: { ...tempos.current },
+        scrollPct: maxScroll.current,
+        dispositivo,
+        sessaoId: sessaoId.current,
+      });
+    };
+
+    const t1 = window.setInterval(medir, 1000);
+    const t2 = window.setInterval(enviar, 15000);
+    const aoOcultar = () => {
+      if (document.visibilityState === "hidden") enviar();
+    };
+    document.addEventListener("visibilitychange", aoOcultar);
+    window.addEventListener("pagehide", enviar);
+    return () => {
+      window.clearInterval(t1);
+      window.clearInterval(t2);
+      document.removeEventListener("visibilitychange", aoOcultar);
+      window.removeEventListener("pagehide", enviar);
+      enviar();
+    };
+  }, [proposta?.id, token]);
 
   useEffect(() => {
     if (carregou.current) return;
@@ -58,6 +147,11 @@ export function PropostaPublica({ token }: Props) {
     ev.preventDefault();
     if (!proposta) return;
     setErroAceite("");
+
+    if (datasProposta(proposta).vencida) {
+      setErroAceite("Esta proposta expirou. Solicite a revalidação ao consultor responsável.");
+      return;
+    }
 
     if (nome.trim().length < 2) {
       setErroAceite("Informe seu nome completo para registrar o aceite.");
@@ -168,7 +262,7 @@ export function PropostaPublica({ token }: Props) {
               <span className="inline-flex h-9 items-center gap-1.5 rounded-md bg-emerald-600/15 px-3 text-xs font-semibold text-emerald-700">
                 <CheckCircle2 size={14} /> Proposta aceita
               </span>
-            ) : !recusada ? (
+            ) : !recusada && !datas.vencida ? (
               <button
                 type="button"
                 onClick={() =>
@@ -253,6 +347,14 @@ export function PropostaPublica({ token }: Props) {
                     </div>
                   )}
                 </div>
+              </div>
+            ) : datas.vencida ? (
+              <div className="text-center">
+                <h2 className="text-base font-semibold text-[var(--ink)]">Proposta expirada</h2>
+                <p className="mt-1 text-sm text-[var(--ink-dim)]">
+                  A validade desta proposta terminou em {datas.vence}. Fale com{" "}
+                  {proposta.empresaNome || "a empresa"} para receber uma versão atualizada.
+                </p>
               </div>
             ) : recusada ? (
               <div className="text-center">

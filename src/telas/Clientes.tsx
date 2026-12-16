@@ -23,6 +23,8 @@ type Props = {
   empresa: Empresa;
   clientes: Cliente[];
   propostas: Proposta[];
+  totalConta?: number;
+  limitePlano?: number;
   onCriar: (dados: NovoCliente) => Promise<void>;
   onImportarLote: (itens: NovoCliente[]) => Promise<number>;
   onAtualizar: (id: string, dados: Partial<Cliente>) => Promise<void>;
@@ -34,6 +36,8 @@ export function Clientes({
   empresa,
   clientes,
   propostas,
+  totalConta,
+  limitePlano = 500,
   onCriar,
   onImportarLote,
   onAtualizar,
@@ -180,7 +184,7 @@ export function Clientes({
             Clientes
           </h1>
           <span className="hidden rounded border border-[var(--border-soft)] bg-[var(--sidebar-bg)] px-2 py-0.5 text-xs text-[var(--ink-dim)] sm:inline tabular-nums">
-            Clientes {clientes.length}/500
+            Clientes {totalConta ?? clientes.length}/{limitePlano}
           </span>
         </div>
 

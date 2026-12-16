@@ -31,6 +31,7 @@ create table if not exists public.empresas (
   redes_sociais jsonb not null default '{}'::jsonb,
   rodape_texto text not null default '',
   ocultar_selo boolean not null default false,
+  dominio_customizado text not null default '',
   estilo_card jsonb not null default '{"raio":"medio","borda":"suave","sombra":"sutil"}'::jsonb,
   exemplo boolean not null default false,
   criado_em timestamptz not null default now(),

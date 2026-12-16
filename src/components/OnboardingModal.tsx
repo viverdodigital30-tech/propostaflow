@@ -160,11 +160,11 @@ export function OnboardingModal({ aberto, emailUsuario, onConcluir, onPular }: P
 
                     <label className="block space-y-1.5">
                       <span className="text-xs font-medium text-slate-600">
-                        Endereço personalizado (slug)
+                        Identificador interno da área (slug)
                       </span>
                       <div className="flex h-10 items-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50 text-sm">
                         <span className="border-r border-slate-200 px-3 text-xs text-slate-500">
-                          propostasflow.com.br/
+                          workspace /
                         </span>
                         <input
                           type="text"

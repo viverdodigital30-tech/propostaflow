@@ -48,7 +48,9 @@ export function Home({
   const temExemplo = propostas.some((p) => p.exemplo);
 
   const totalEmAberto = propostas
-    .filter((p) => (p.status ?? "rascunho") === "rascunho" || p.status === "enviada")
+    .filter((p) =>
+      ["rascunho", "enviada", "visualizada", "negociando"].includes(p.status ?? "rascunho"),
+    )
     .reduce((acc, p) => acc + totalFinal(p), 0);
 
   const aceitas = propostas.filter((p) => p.status === "aceita");
@@ -248,7 +250,7 @@ export function Home({
 
       {visao === "kanban" ? (
         <div className="overflow-x-auto p-4 sm:p-6 lg:p-8">
-          <div className="grid min-w-[920px] grid-cols-4 gap-4">
+          <div className="grid min-w-[1180px] grid-cols-6 gap-4">
             {STATUS_PROPOSTA.map((coluna) => {
               const itensColuna = filtradasPorBusca.filter(
                 (p) => (p.status ?? "rascunho") === coluna.id,
