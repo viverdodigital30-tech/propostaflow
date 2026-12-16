@@ -14,9 +14,9 @@ const TABELA_PRECOS: Record<
   PlanoPagoId,
   { nome: string; mensal: number; anual: number }
 > = {
-  starter: { nome: "Starter", mensal: 92.15, anual: 850.08 },
-  pro: { nome: "Pro", mensal: 236.55, anual: 2196.96 },
-  enterprise: { nome: "Enterprise", mensal: 616.55, anual: 6060.96 },
+  starter: { nome: "Starter", mensal: 89.9, anual: 838.8 },
+  pro: { nome: "Pro", mensal: 229.9, anual: 2158.8 },
+  enterprise: { nome: "Enterprise", mensal: 599.9, anual: 5998.8 },
 };
 
 const STATUS_PAGOS = new Set([

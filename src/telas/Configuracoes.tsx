@@ -2181,7 +2181,7 @@ export function Configuracoes({
                           : "text-[var(--ink-dim)] hover:text-[var(--ink)]"
                       }`}
                     >
-                      Anual · até -23%
+                      Anual · até -22%
                     </button>
                   </div>
                 </div>
