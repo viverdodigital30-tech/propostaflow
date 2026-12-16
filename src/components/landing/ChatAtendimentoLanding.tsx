@@ -52,7 +52,7 @@ function responderDuvida(pergunta: string): Omit<MensagemChat, "id" | "autor"> {
   ) {
     return {
       texto:
-        "Temos 4 opções com escolha livre entre ciclo Mensal ou Anual: Grátis (R$ 0), Starter (R$ 97/mês ou R$ 77/mês no anual), Pro (R$ 249/mês ou R$ 199/mês no anual) e Enterprise (R$ 649/mês ou R$ 549/mês no anual). Não há multa de fidelidade no plano mensal.",
+        "Todos os cadastros ganham 14 dias de teste grátis completo (sem cartão). Depois você escolhe o ciclo Mensal ou Anual entre: Starter (R$ 97/mês ou R$ 77/mês no anual), Pro (R$ 249/mês ou R$ 199/mês no anual) e Enterprise (R$ 649/mês ou R$ 549/mês no anual).",
       acao: "ver_planos",
     };
   }
@@ -60,7 +60,7 @@ function responderDuvida(pergunta: string): Omit<MensagemChat, "id" | "autor"> {
   if (q.includes("teste") || q.includes("gratis") || q.includes("14") || q.includes("avaliacao")) {
     return {
       texto:
-        "Você pode criar sua conta gratuitamente em menos de 1 minuto, sem cadastrar cartão de crédito, e testar os recursos profissionais por 14 dias enviando propostas reais aos seus clientes.",
+        "Você cria sua conta em menos de 1 minuto, sem cadastrar cartão de crédito, e testa todos os recursos profissionais por 14 dias. Após esse prazo, basta escolher um plano para continuar operando com todo o seu histórico preservado.",
       acao: "criar_conta",
     };
   }

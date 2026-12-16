@@ -54,41 +54,13 @@ const TERMOS_TYPEWRITER = [
 
 const PLANOS = [
   {
-    nome: "Grátis",
-    subtitulo: "Para profissionais liberais e autônomos enviarem propostas padronizadas sem custo.",
-    mensal: "Grátis",
-    anual: "Grátis",
-    detalheCiclo: "",
-    destaqueLaranja: false,
-    cta: "Começar agora",
-    estiloBotao: "outline" as const,
-    limites: [
-      ["Áreas de Trabalho", "1"],
-      ["Membros", "1"],
-      ["Propostas", "20"],
-      ["Modelos", "5"],
-      ["Produtos & Serviços", "30"],
-      ["Clientes", "15"],
-      ["Armazenamento", "200 MB"],
-      ["Créditos de IA / mês", "20"],
-    ],
-    recursos: [
-      "Identidade visual personalizada",
-      "Catálogo de produtos e serviços",
-      "Exportação em PDF A4 executivo",
-      "Resumo formatado para WhatsApp",
-      "Link público com aceite eletrônico",
-      "Redator comercial com IA",
-    ],
-  },
-  {
     nome: "Starter",
     subtitulo: "Para equipes comerciais que buscam rastreamento completo, funil ativo e alçada interna.",
     mensal: "R$ 97",
     anual: "R$ 77",
     detalheCiclo: "R$ 924 cobrado anualmente",
     destaqueLaranja: true,
-    cta: "Testar por 14 dias",
+    cta: "Testar 14 dias grátis",
     estiloBotao: "orange" as const,
     limites: [
       ["Áreas de Trabalho", "3"],
@@ -101,8 +73,8 @@ const PLANOS = [
       ["Créditos de IA / mês", "200"],
     ],
     recursos: [
-      "Tudo do plano Grátis",
-      "Alertas e contagem de leituras ao vivo",
+      "Identidade visual personalizada e PDF A4",
+      "Alertas e telemetria de leitura por seção",
       "Pipeline Kanban de 6 etapas",
       "Certificado digital com Hash SHA-256",
       "Fluxo de aprovação interna de descontos",
@@ -174,7 +146,7 @@ const FAQ_ITENS = [
   },
   {
     p: "O que acontece quando o período de avaliação de 14 dias termina?",
-    r: "Suas propostas, clientes e itens do catálogo permanecem salvos com total segurança. Você pode assinar o plano ideal para o seu volume ou continuar na modalidade gratuita sem perder seu histórico.",
+    r: "Suas propostas, clientes e itens do catálogo permanecem salvos com total segurança. Ao fim dos 14 dias de teste grátis, basta escolher um plano (Starter, Pro ou Enterprise) para liberar o painel imediatamente sem perder nenhum histórico.",
   },
   {
     p: "O meu cliente precisa criar conta ou instalar algum aplicativo para abrir a proposta?",
@@ -897,8 +869,8 @@ export function Landing({ logado, onIrParaApp }: Props) {
               </div>
             </div>
 
-            {/* 4-Column Pricing Cards */}
-            <div className="mt-14 grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+            {/* 3-Column Pricing Cards */}
+            <div className="mx-auto mt-14 grid max-w-5xl gap-6 lg:grid-cols-3">
               {PLANOS.map((plano) => {
                 const preco = ciclo === "anual" ? plano.anual : plano.mensal;
                 return (

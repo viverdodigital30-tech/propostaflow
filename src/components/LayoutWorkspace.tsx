@@ -463,6 +463,29 @@ export function LayoutWorkspace({
           </div>
         </header>
 
+        {assinatura &&
+          assinatura.status !== "ativa" &&
+          (assinatura.diasRestantesTrial ?? 0) > 0 &&
+          (assinatura.diasRestantesTrial ?? 0) <= 5 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-800 sm:px-6">
+              <span>
+                <strong>
+                  {assinatura.diasRestantesTrial === 1
+                    ? "Último dia do seu teste grátis!"
+                    : `Faltam ${assinatura.diasRestantesTrial} dias para o fim do seu teste grátis.`}
+                </strong>{" "}
+                Escolha um plano para manter o acesso ao painel sem interrupções.
+              </span>
+              <button
+                type="button"
+                onClick={() => onMudarAba("configuracoes")}
+                className="rounded-md bg-amber-600 px-3 py-1 text-xs font-semibold text-white transition-opacity duration-150 hover:opacity-90"
+              >
+                Escolher plano
+              </button>
+            </div>
+          )}
+
         {erro && (
           <div className="border-b border-red-500/25 bg-red-600/10 px-4 py-2 text-center text-sm font-medium text-red-600">
             {erro}

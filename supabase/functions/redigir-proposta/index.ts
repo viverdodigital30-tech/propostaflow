@@ -69,11 +69,23 @@ Deno.serve(async (req: Request) => {
     const criadoMs = user.created_at ? new Date(user.created_at).getTime() : Date.now();
     const emTrial = Date.now() - criadoMs < 14 * 24 * 60 * 60 * 1000;
 
-    let planoEfetivo = "gratis";
-    if (assinatura?.status === "ativa" && assinatura?.plano) {
+    let planoEfetivo = "";
+    if (assinatura?.status === "ativa" && assinatura?.plano && assinatura.plano !== "gratis") {
       planoEfetivo = String(assinatura.plano);
     } else if (emTrial && (!assinatura || ["trial", "pendente", "atrasada"].includes(String(assinatura.status)))) {
       planoEfetivo = "pro";
+    }
+
+    if (!planoEfetivo) {
+      return jsonResp(
+        {
+          ok: false,
+          codigoErro: "ASSINATURA_EXPIRADA",
+          error:
+            "Seu período de teste gratuito de 14 dias terminou. Assine um plano para continuar usando o PropostaFlow.",
+        },
+        402,
+      );
     }
 
     const limiteMes = LIMITE_IA_POR_PLANO[planoEfetivo] ?? 20;

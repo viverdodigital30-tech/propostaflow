@@ -4,6 +4,7 @@ import { db, modoNuvem } from "./nucleo";
 import { supabase } from "./lib/supabase";
 import { checarContaEmailVerificada } from "./lib/seguranca";
 import {
+  assinaturaExigePlano,
   dispararNotificacaoProposta,
   mapearAssinaturaBanco,
   obterAssinaturaConta,
@@ -37,7 +38,9 @@ import {
   servicosExemploPara,
 } from "./lib/empresas";
 import { novaProposta, novaPropostaDeModeloProprio } from "./lib/modelos";
+import { varsDoTema } from "./lib/temas";
 import { novoId } from "./lib/util";
+import { LogoPropostaFlow } from "./components/LogoPropostaFlow";
 import { LayoutWorkspace, type AbaWorkspace } from "./components/LayoutWorkspace";
 import { BotaoSuporteFlutuante } from "./components/BotaoSuporteFlutuante";
 import { NovaEmpresaModal } from "./components/NovaEmpresaModal";
@@ -908,6 +911,106 @@ function AppPrivado({
       <main className="flex min-h-screen items-center justify-center bg-white text-sm text-[#63666f]">
         Carregando ambiente...
       </main>
+    );
+  }
+
+  const exigeAssinaturaAtiva = modoNuvem && assinaturaExigePlano(assinatura);
+  if (exigeAssinaturaAtiva) {
+    const propostasDaEmpresaBloq = propostas.filter((p) => p.empresaId === empresaAtiva.id);
+    const clientesDaEmpresaBloq = clientes.filter((c) => c.empresaId === empresaAtiva.id);
+    const servicosDaEmpresaBloq = servicos.filter((s) => s.empresaId === empresaAtiva.id);
+    const modelosDaEmpresaBloq = modelosProprios.filter((m) => m.empresaId === empresaAtiva.id);
+    const logsDaEmpresaBloq = logs.filter((l) => l.empresaId === empresaAtiva.id);
+    const membrosDaEmpresaBloq = membros.filter((m) => m.empresaId === empresaAtiva.id);
+
+    return (
+      <div
+        style={varsDoTema(empresaAtiva.temaPadrao, empresaAtiva.corMarca)}
+        className="min-h-screen bg-[var(--app-bg)] text-[var(--ink)]"
+      >
+        <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
+          <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-8">
+            <LogoPropostaFlow variante="horizontal" fundo="claro" className="h-7 w-auto" />
+            <div className="flex items-center gap-3 text-xs">
+              <span className="hidden text-slate-500 sm:inline">{sessao?.user?.email}</span>
+              <button
+                type="button"
+                onClick={() => void sairDaConta()}
+                className="rounded-md border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Sair da conta
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <div className="border-b border-amber-200 bg-amber-50 px-4 py-3.5 text-center text-xs text-amber-900 sm:text-sm">
+          {assinatura.status === "cancelada" ? (
+            <p>
+              <strong>Sua assinatura foi cancelada.</strong> Todas as suas empresas, propostas e
+              clientes continuam salvos com segurança. Escolha um plano abaixo para reativar seu
+              acesso imediatamente.
+            </p>
+          ) : (
+            <p>
+              <strong>Seu período de teste gratuito de 14 dias encerrou.</strong> Escolha um plano
+              abaixo (Mensal ou Anual com até 20% OFF) para continuar criando e enviando propostas —
+              todo o seu histórico está preservado.
+            </p>
+          )}
+        </div>
+
+        <Suspense
+          fallback={
+            <main className="p-8 text-center text-sm text-[#63666f]">Carregando planos...</main>
+          }
+        >
+          <Configuracoes
+            abaInicial="plano"
+            modoBloqueio
+            empresa={empresaAtiva}
+            empresas={empresas}
+            propostas={propostasDaEmpresaBloq}
+            todasPropostas={propostas}
+            clientes={clientesDaEmpresaBloq}
+            servicos={servicosDaEmpresaBloq}
+            modelos={modelosDaEmpresaBloq}
+            logs={logsDaEmpresaBloq}
+            membros={membrosDaEmpresaBloq}
+            perfil={perfil}
+            assinatura={assinatura}
+            contaCriadaEm={sessao?.user?.created_at}
+            usuarioEmail={sessao?.user?.email}
+            modoNuvem={modoNuvem}
+            onSalvarPerfil={salvarPerfil}
+            onAtualizarAssinatura={setAssinatura}
+            onPreviewEmpresa={previewLocalEmpresa}
+            onSalvarEmpresa={atualizarEmpresa}
+            onAplicarIdentidadePropostas={aplicarIdentidadeNasPropostas}
+            onSelecionarEmpresa={selecionarEmpresa}
+            onNovaEmpresa={() => setModalEmpresa(true)}
+            onRemoverEmpresa={removerEmpresa}
+            onConvidarMembro={convidarMembro}
+            onAtualizarMembro={atualizarMembro}
+            onRemoverMembro={removerMembro}
+            onSair={() => void sairDaConta()}
+            conta={{
+              propostas: propostas.length,
+              clientes: clientes.length,
+              servicos: servicos.length,
+              modelos: modelosProprios.length,
+              membros: membros.length,
+              usoIaMes: logs.filter(
+                (l) =>
+                  l.entidade === "ia" &&
+                  new Date(l.criado_em).getTime() >=
+                    new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime(),
+              ).length,
+              dados: { clientes, servicos, modelos: modelosProprios, logs, membros },
+            }}
+          />
+        </Suspense>
+      </div>
     );
   }
 

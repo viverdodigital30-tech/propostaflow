@@ -86,6 +86,7 @@ export type SubAbaConfig =
 
 type Props = {
   abaInicial?: SubAbaConfig;
+  modoBloqueio?: boolean;
   empresa: Empresa;
   empresas: Empresa[];
   propostas: Proposta[];
@@ -171,6 +172,7 @@ const ROTULO_PAPEL: Record<PapelMembro, { nome: string; desc: string }> = {
 
 export function Configuracoes({
   abaInicial = "conta",
+  modoBloqueio = false,
   empresa,
   empresas,
   propostas,
@@ -756,7 +758,9 @@ export function Configuracoes({
       }
       onAtualizarAssinatura(res.assinatura);
       setConfirmandoCancelamento(false);
-      notificarSucesso("Assinatura recorrente cancelada. Sua conta permanece no Plano Grátis.");
+      notificarSucesso(
+        "Assinatura cancelada. Seus dados continuam salvos e você pode assinar um novo plano abaixo quando quiser.",
+      );
     } finally {
       setProcessandoCobranca(false);
     }
@@ -780,20 +784,25 @@ export function Configuracoes({
     sombra: empForm.estiloCard?.sombra ?? "sutil",
   };
 
-  const menuPessoal: { id: SubAbaConfig; rotulo: string; Icone: typeof User }[] = [
-    { id: "conta", rotulo: "Minha Conta", Icone: User },
-    { id: "seguranca", rotulo: "Segurança & LGPD", Icone: Shield },
-    { id: "notificacoes", rotulo: "Notificações", Icone: Bell },
-  ];
+  const menuPessoal: { id: SubAbaConfig; rotulo: string; Icone: typeof User }[] = modoBloqueio
+    ? [{ id: "seguranca", rotulo: "Segurança & LGPD", Icone: Shield }]
+    : [
+        { id: "conta", rotulo: "Minha Conta", Icone: User },
+        { id: "seguranca", rotulo: "Segurança & LGPD", Icone: Shield },
+        { id: "notificacoes", rotulo: "Notificações", Icone: Bell },
+      ];
 
-  const menuOrganizacao: { id: SubAbaConfig; rotulo: string; Icone: typeof Building2 }[] = [
-    { id: "empresa", rotulo: "Dados da Empresa", Icone: Building2 },
-    { id: "branding", rotulo: "Branding", Icone: Palette },
-    { id: "whitelabel", rotulo: "White Label", Icone: Globe },
-    { id: "workspaces", rotulo: "Áreas de Trabalho", Icone: Layers },
-    { id: "equipe", rotulo: "Equipe & Convites", Icone: Users },
-    { id: "plano", rotulo: "Plano & Cobrança", Icone: CreditCard },
-  ];
+  const menuOrganizacao: { id: SubAbaConfig; rotulo: string; Icone: typeof Building2 }[] =
+    modoBloqueio
+      ? [{ id: "plano", rotulo: "Plano & Cobrança", Icone: CreditCard }]
+      : [
+          { id: "empresa", rotulo: "Dados da Empresa", Icone: Building2 },
+          { id: "branding", rotulo: "Branding", Icone: Palette },
+          { id: "whitelabel", rotulo: "White Label", Icone: Globe },
+          { id: "workspaces", rotulo: "Áreas de Trabalho", Icone: Layers },
+          { id: "equipe", rotulo: "Equipe & Convites", Icone: Users },
+          { id: "plano", rotulo: "Plano & Cobrança", Icone: CreditCard },
+        ];
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-7 sm:px-8 sm:py-9">

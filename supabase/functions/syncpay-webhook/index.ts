@@ -269,6 +269,7 @@ Deno.serve(async (req: Request) => {
           syncpay_subscription_token: subToken || conta.syncpay_subscription_token,
           ultimo_pagamento_em: new Date().toISOString(),
           proximo_vencimento: somarDiasIso(diasCiclo),
+          cancelada_em: null,
           syncpay_pix_code: null,
           syncpay_pix_qr: null,
           atualizado_em: new Date().toISOString(),
@@ -279,14 +280,43 @@ Deno.serve(async (req: Request) => {
         await enviarReciboAtivacao(supabaseAdmin, conta.owner_id, conta.plano);
       }
     } else if (foiCancelado) {
+      const eraAssinantePago =
+        conta.status === "ativa" || Boolean(conta.ultimo_pagamento_em);
+      const planoAnterior = eraAssinantePago ? String(conta.plano || "pro") : "";
+      const agoraIso = new Date().toISOString();
+
       await supabaseAdmin
         .from("assinaturas_conta")
         .update({
           status: "cancelada",
           plano: "gratis",
-          atualizado_em: new Date().toISOString(),
+          cancelada_em: eraAssinantePago ? agoraIso : conta.cancelada_em ?? null,
+          plano_anterior: eraAssinantePago ? planoAnterior : conta.plano_anterior ?? "",
+          atualizado_em: agoraIso,
         })
         .eq("id", conta.id);
+
+      if (eraAssinantePago) {
+        const { data: ownerData } = await supabaseAdmin.auth.admin.getUserById(conta.owner_id);
+        const ownerEmail = ownerData?.user?.email;
+        if (ownerEmail) {
+          await fetch(`${supabaseUrl}/functions/v1/automacao-retencao`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${serviceRoleKey}`,
+            },
+            body: JSON.stringify({
+              acao: "cancelamento_imediato",
+              userId: conta.owner_id,
+              email: ownerEmail,
+              nome: String(ownerData.user?.user_metadata?.nome || ownerEmail.split("@")[0]),
+              planoAnterior,
+              referenciaCiclo: new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10),
+            }),
+          }).catch(() => {});
+        }
+      }
     }
 
     return new Response(JSON.stringify({ ok: true }), {

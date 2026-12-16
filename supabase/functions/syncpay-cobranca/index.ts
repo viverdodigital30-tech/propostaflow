@@ -383,6 +383,7 @@ Deno.serve(async (req: Request) => {
             status: "ativa",
             ultimo_pagamento_em: new Date().toISOString(),
             proximo_vencimento: somarDiasIso(diasCiclo),
+            cancelada_em: null,
             syncpay_pix_code: null,
             syncpay_pix_qr: null,
             atualizado_em: new Date().toISOString(),
@@ -414,18 +415,43 @@ Deno.serve(async (req: Request) => {
         );
       }
 
+      const eraAssinantePago =
+        atual?.status === "ativa" || Boolean(atual?.ultimo_pagamento_em);
+      const planoAnterior = eraAssinantePago ? String(atual?.plano || "pro") : "";
+      const agoraIso = new Date().toISOString();
+
       const { data: cancelada } = await supabaseAdmin
         .from("assinaturas_conta")
         .update({
           status: "cancelada",
           plano: "gratis",
+          cancelada_em: eraAssinantePago ? agoraIso : atual?.cancelada_em ?? null,
+          plano_anterior: eraAssinantePago ? planoAnterior : atual?.plano_anterior ?? "",
           syncpay_pix_code: null,
           syncpay_pix_qr: null,
-          atualizado_em: new Date().toISOString(),
+          atualizado_em: agoraIso,
         })
         .eq("owner_id", user.id)
         .select("*")
         .single();
+
+      if (eraAssinantePago) {
+        await fetch(`${supabaseUrl}/functions/v1/automacao-retencao`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${serviceRoleKey}`,
+          },
+          body: JSON.stringify({
+            acao: "cancelamento_imediato",
+            userId: user.id,
+            email: user.email,
+            nome: String(user.user_metadata?.nome || user.email.split("@")[0]),
+            planoAnterior,
+            referenciaCiclo: new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10),
+          }),
+        }).catch(() => {});
+      }
 
       return new Response(JSON.stringify({ ok: true, assinatura: cancelada }), {
         status: 200,

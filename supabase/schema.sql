@@ -354,6 +354,8 @@ create table if not exists public.assinaturas_conta (
   valor numeric(12,2) not null default 0,
   proximo_vencimento date,
   ultimo_pagamento_em timestamptz,
+  cancelada_em timestamptz,
+  plano_anterior text not null default '',
   criado_em timestamptz not null default now(),
   atualizado_em timestamptz not null default now()
 );

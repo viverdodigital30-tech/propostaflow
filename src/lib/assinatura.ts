@@ -164,7 +164,7 @@ export function mapearAssinaturaBanco(
       provedor: "syncpay",
       plano: "gratis",
       ciclo: "mensal",
-      status: "ativa",
+      status: "trial",
       cpfCnpj: "",
       valor: 0,
       diasRestantesTrial: 0,
@@ -218,12 +218,20 @@ export function contaPermiteDominioCustomizado(assinatura: AssinaturaConta): boo
   return assinatura.status === "ativa" && assinatura.plano === "enterprise";
 }
 
+export function assinaturaExigePlano(assinatura: AssinaturaConta): boolean {
+  if (assinatura.status === "ativa" && assinatura.plano !== "gratis") return false;
+  if (assinatura.status === "cancelada") return true;
+  return (assinatura.diasRestantesTrial ?? 0) <= 0;
+}
+
 export function rotuloPlanoTopbar(assinatura: AssinaturaConta): string {
-  if (assinatura.status === "ativa") {
+  if (assinatura.status === "ativa" && assinatura.plano !== "gratis") {
     if (assinatura.plano === "pro") return "Plano Pro";
     if (assinatura.plano === "starter") return "Plano Starter";
     if (assinatura.plano === "enterprise") return "Enterprise";
-    return "Plano Grátis";
+  }
+  if (assinatura.status === "cancelada") {
+    return "Assinatura cancelada";
   }
   if (assinatura.status === "pendente") {
     const nome =
@@ -237,10 +245,10 @@ export function rotuloPlanoTopbar(assinatura: AssinaturaConta): string {
   if (assinatura.status === "atrasada") {
     return "Pagamento em atraso";
   }
-  if (assinatura.status === "trial" && (assinatura.diasRestantesTrial ?? 0) > 0) {
-    return `Avaliação Pro · ${assinatura.diasRestantesTrial}d`;
+  if ((assinatura.diasRestantesTrial ?? 0) > 0) {
+    return `Teste Pro · ${assinatura.diasRestantesTrial}d`;
   }
-  return "Plano Grátis";
+  return "Teste encerrado";
 }
 
 export function formatarCpfCnpj(valor: string): string {
