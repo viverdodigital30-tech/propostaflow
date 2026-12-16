@@ -14,9 +14,9 @@ const TABELA_PRECOS: Record<
   PlanoPagoId,
   { nome: string; mensal: number; anual: number }
 > = {
-  starter: { nome: "Starter", mensal: 97.0, anual: 924.0 },
-  pro: { nome: "Pro", mensal: 249.0, anual: 2388.0 },
-  enterprise: { nome: "Enterprise", mensal: 649.0, anual: 6588.0 },
+  starter: { nome: "Starter", mensal: 92.15, anual: 850.08 },
+  pro: { nome: "Pro", mensal: 236.55, anual: 2196.96 },
+  enterprise: { nome: "Enterprise", mensal: 616.55, anual: 6060.96 },
 };
 
 const STATUS_PAGOS = new Set([
@@ -133,8 +133,10 @@ async function obterOuCriarPlanoSyncPay(
     .select("*")
     .in("chave", [chavePlanoFull, chavePlanoFallback]);
 
+  const valorIgual = (v: unknown) => Math.abs(Number(v) - valor) < 0.005;
+
   const cacheFull = (planosCache || []).find((p: any) => p.chave === chavePlanoFull);
-  if (cacheFull?.plan_token && cacheFull?.checkout_url) {
+  if (cacheFull?.plan_token && cacheFull?.checkout_url && valorIgual(cacheFull.valor)) {
     return {
       ok: true,
       planToken: String(cacheFull.plan_token),
@@ -147,7 +149,12 @@ async function obterOuCriarPlanoSyncPay(
     cacheFallback?.criado_em &&
     Date.now() - new Date(cacheFallback.criado_em).getTime() < 30 * 60 * 1000;
 
-  if (fallbackRecente && cacheFallback?.plan_token && cacheFallback?.checkout_url) {
+  if (
+    fallbackRecente &&
+    cacheFallback?.plan_token &&
+    cacheFallback?.checkout_url &&
+    valorIgual(cacheFallback.valor)
+  ) {
     return {
       ok: true,
       planToken: String(cacheFallback.plan_token),
@@ -180,12 +187,14 @@ async function obterOuCriarPlanoSyncPay(
   let ultimoErroPlano = "Não foi possível gerar o plano de assinatura na Sync Pay.";
 
   for (const tent of tentativasMetodos) {
-    // Se já existia plano fallback e o cartão acabou de ser liberado, tenta atualizar o mesmo token primeiro
-    if (tent.chaveSalvar === chavePlanoFull && cacheFallback?.plan_token) {
+    // Se já existia plano em cache (com valor antigo ou fallback), tenta atualizar o mesmo token primeiro
+    const cacheParaAtualizar =
+      tent.chaveSalvar === chavePlanoFull ? cacheFull || cacheFallback : cacheFallback;
+    if (cacheParaAtualizar?.plan_token) {
       const atualiza = await chamarSyncPay(
         syncToken,
         "PUT",
-        `/subscription-plans/${encodeURIComponent(String(cacheFallback.plan_token))}`,
+        `/subscription-plans/${encodeURIComponent(String(cacheParaAtualizar.plan_token))}`,
         {
           name: descricao,
           description: `Acesso completo ao ${descricao}`,
@@ -196,12 +205,12 @@ async function obterOuCriarPlanoSyncPay(
         },
       );
       const dadosUpd = atualiza.json?.data || atualiza.json || {};
-      const urlUpd = String(dadosUpd.checkout_url || cacheFallback.checkout_url || "").trim();
+      const urlUpd = String(dadosUpd.checkout_url || cacheParaAtualizar.checkout_url || "").trim();
       if (atualiza.ok && urlUpd) {
-        const tkUpd = String(dadosUpd.token || cacheFallback.plan_token);
+        const tkUpd = String(dadosUpd.token || cacheParaAtualizar.plan_token);
         await supabaseAdmin.from("syncpay_planos_cache").upsert(
           {
-            chave: chavePlanoFull,
+            chave: tent.chaveSalvar,
             plano: planoId,
             ciclo,
             valor,

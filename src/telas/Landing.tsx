@@ -56,9 +56,9 @@ const PLANOS = [
   {
     nome: "Starter",
     subtitulo: "Para equipes comerciais que buscam rastreamento completo, funil ativo e alçada interna.",
-    mensal: "R$ 97",
-    anual: "R$ 77",
-    detalheCiclo: "R$ 924 cobrado anualmente",
+    mensal: "R$ 92,15",
+    anual: "R$ 70,84",
+    detalheCiclo: "R$ 850,08 cobrado anualmente",
     destaqueLaranja: true,
     cta: "Testar 14 dias grátis",
     estiloBotao: "orange" as const,
@@ -84,9 +84,9 @@ const PLANOS = [
   {
     nome: "Pro",
     subtitulo: "Para operações em escala com múltiplas marcas, insights com IA e auditoria avançada.",
-    mensal: "R$ 249",
-    anual: "R$ 199",
-    detalheCiclo: "R$ 2.388 cobrado anualmente",
+    mensal: "R$ 236,55",
+    anual: "R$ 183,08",
+    detalheCiclo: "R$ 2.196,96 cobrado anualmente",
     destaqueLaranja: false,
     cta: "Testar plano Pro",
     estiloBotao: "brand" as const,
@@ -112,9 +112,9 @@ const PLANOS = [
   {
     nome: "Enterprise",
     subtitulo: "Para grupos empresariais que demandam volumes sob medida, SLA dedicado e domínio próprio.",
-    mensal: "R$ 649",
-    anual: "R$ 549",
-    detalheCiclo: "R$ 6.588 cobrado anualmente",
+    mensal: "R$ 616,55",
+    anual: "R$ 505,08",
+    detalheCiclo: "R$ 6.060,96 cobrado anualmente",
     destaqueLaranja: false,
     cta: "Falar com consultor",
     estiloBotao: "dark" as const,
@@ -190,7 +190,7 @@ const FAQ_ITENS = [
   },
   {
     p: "Qual é a economia ao optar pelo ciclo anual?",
-    r: "Na modalidade anual você garante até 20% de desconto em relação ao valor mensal avulso nos planos profissionais.",
+    r: "Na modalidade anual você garante até 23% de desconto em relação ao valor mensal avulso nos planos profissionais.",
   },
   {
     p: "Posso alterar de categoria ou cancelar a assinatura quando desejar?",
@@ -925,7 +925,7 @@ export function Landing({ logado, onIrParaApp }: Props) {
                         <a
                           href={gerarLinkWhatsApp(
                             `Olá! Tenho interesse no Plano Enterprise (${
-                              ciclo === "anual" ? "Anual - R$ 549/mês" : "Mensal - R$ 649/mês"
+                              ciclo === "anual" ? "Anual - R$ 505,08/mês" : "Mensal - R$ 616,55/mês"
                             }) do PropostaFlow e gostaria de falar com um consultor.`,
                           )}
                           target="_blank"

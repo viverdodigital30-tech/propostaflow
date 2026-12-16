@@ -90,10 +90,10 @@ export const PRECOS_PLANOS: Record<
   starter: {
     nome: "Starter",
     destaque: "Essencial para equipes enxutas",
-    rotuloDescontoAnual: "-20%",
-    mensal: 97,
-    anualTotal: 924,
-    anualEquivalenteMensal: 77,
+    rotuloDescontoAnual: "-23%",
+    mensal: 92.15,
+    anualTotal: 850.08,
+    anualEquivalenteMensal: 70.84,
     recursos: [
       "Até 3 áreas de trabalho e 15 membros",
       "200 propostas ativas e 20 modelos",
@@ -105,10 +105,10 @@ export const PRECOS_PLANOS: Record<
   pro: {
     nome: "Pro",
     destaque: "Mais escolhido · Operação completa",
-    rotuloDescontoAnual: "-20%",
-    mensal: 249,
-    anualTotal: 2388,
-    anualEquivalenteMensal: 199,
+    rotuloDescontoAnual: "-23%",
+    mensal: 236.55,
+    anualTotal: 2196.96,
+    anualEquivalenteMensal: 183.08,
     recursos: [
       "Até 10 áreas de trabalho e 50 membros",
       "1.000 propostas, 500 clientes e 500 itens",
@@ -120,10 +120,10 @@ export const PRECOS_PLANOS: Record<
   enterprise: {
     nome: "Enterprise",
     destaque: "Corporativo · Escala & SLA",
-    rotuloDescontoAnual: "-15%",
-    mensal: 649,
-    anualTotal: 6588,
-    anualEquivalenteMensal: 549,
+    rotuloDescontoAnual: "-18%",
+    mensal: 616.55,
+    anualTotal: 6060.96,
+    anualEquivalenteMensal: 505.08,
     recursos: [
       "Até 30 áreas de trabalho e 200 membros",
       "5.000 propostas, 5.000 clientes e 2.000 itens",

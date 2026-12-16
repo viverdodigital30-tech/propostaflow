@@ -36,7 +36,7 @@ function responderDuvida(pergunta: string): Omit<MensagemChat, "id" | "autor"> {
   if (q.includes("enterprise") || q.includes("consultor") || q.includes("dominio") || q.includes("whitelabel") || q.includes("cname")) {
     return {
       texto:
-        "O Plano Enterprise custa R$ 649/mês no ciclo mensal ou R$ 549/mês no plano anual (R$ 6.588/ano). Ele inclui White Label com domínio próprio, até 30 áreas de trabalho, 200 membros, 5.000 propostas e implantação assistida. Você pode falar agora com nosso consultor no WhatsApp ou contratar direto pelo painel.",
+        "O Plano Enterprise custa R$ 616,55/mês no ciclo mensal ou R$ 505,08/mês no plano anual (R$ 6.060,96/ano). Ele inclui White Label com domínio próprio, até 30 áreas de trabalho, 200 membros, 5.000 propostas e implantação assistida. Você pode falar agora com nosso consultor no WhatsApp ou contratar direto pelo painel.",
       acao: "whatsapp_enterprise",
     };
   }
@@ -52,7 +52,7 @@ function responderDuvida(pergunta: string): Omit<MensagemChat, "id" | "autor"> {
   ) {
     return {
       texto:
-        "Todos os cadastros ganham 14 dias de teste grátis completo (sem cartão). Depois você escolhe o ciclo Mensal ou Anual entre: Starter (R$ 97/mês ou R$ 77/mês no anual), Pro (R$ 249/mês ou R$ 199/mês no anual) e Enterprise (R$ 649/mês ou R$ 549/mês no anual).",
+        "Todos os cadastros ganham 14 dias de teste grátis completo (sem cartão). Depois você escolhe o ciclo Mensal ou Anual entre: Starter (R$ 92,15/mês ou R$ 70,84/mês no anual), Pro (R$ 236,55/mês ou R$ 183,08/mês no anual) e Enterprise (R$ 616,55/mês ou R$ 505,08/mês no anual).",
       acao: "ver_planos",
     };
   }
