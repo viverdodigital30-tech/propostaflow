@@ -24,7 +24,14 @@ import {
   X,
 } from "lucide-react";
 import { format } from "date-fns";
-import type { AssinaturaConta, Cliente, Empresa, Proposta, ServicoCatalogo } from "../lib/tipos";
+import type {
+  AssinaturaConta,
+  Cliente,
+  Empresa,
+  PerfilConta,
+  Proposta,
+  ServicoCatalogo,
+} from "../lib/tipos";
 import { rotuloPlanoTopbar } from "../lib/assinatura";
 import { varsDoTema } from "../lib/temas";
 import { LogoPropostaFlow } from "./LogoPropostaFlow";
@@ -53,6 +60,7 @@ type Props = {
   clientes: Cliente[];
   servicos: ServicoCatalogo[];
   assinatura?: AssinaturaConta;
+  perfil?: PerfilConta;
   onMudarAba: (aba: AbaWorkspace) => void;
   onAbrirProposta: (id: string) => void;
   onSelecionarEmpresa: (id: string) => void;
@@ -89,6 +97,7 @@ export function LayoutWorkspace({
   clientes,
   servicos,
   assinatura,
+  perfil,
   onMudarAba,
   onAbrirProposta,
   onSelecionarEmpresa,
@@ -177,10 +186,24 @@ export function LayoutWorkspace({
     };
   }, [termoBusca, propostas, clientes, servicos]);
 
+  const [erroAvatar, setErroAvatar] = useState(false);
+
+  useEffect(() => {
+    setErroAvatar(false);
+  }, [perfil?.avatarUrl]);
+
   const iniciaisUsuario = useMemo(() => {
+    const nome = perfil?.nomeExibicao?.trim();
+    if (nome) {
+      const partes = nome.split(/\s+/).filter(Boolean);
+      if (partes.length >= 2) {
+        return `${partes[0][0]}${partes[partes.length - 1][0]}`.toUpperCase();
+      }
+      return nome.slice(0, 2).toUpperCase();
+    }
     if (!usuarioEmail) return "PF";
     return usuarioEmail.slice(0, 2).toUpperCase();
-  }, [usuarioEmail]);
+  }, [perfil?.nomeExibicao, usuarioEmail]);
 
   const abaInfo = NAV.find((n) => n.id === aba) ?? NAV[0];
 
@@ -455,10 +478,26 @@ export function LayoutWorkspace({
             <button
               type="button"
               onClick={() => onMudarAba("configuracoes")}
-              title={usuarioEmail ? `Configurações (${usuarioEmail})` : "Configurações"}
-              className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border-soft)] bg-[var(--paper-2)] text-xs font-semibold text-[var(--ink)] transition-colors hover:border-[var(--accent)] sm:flex"
+              title={
+                perfil?.nomeExibicao
+                  ? `Configurações (${perfil.nomeExibicao}${usuarioEmail ? ` · ${usuarioEmail}` : ""})`
+                  : usuarioEmail
+                    ? `Configurações (${usuarioEmail})`
+                    : "Configurações"
+              }
+              aria-label="Abrir configurações da conta"
+              className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--border-soft)] bg-[var(--paper-2)] text-xs font-semibold text-[var(--ink)] transition-colors hover:border-[var(--accent)]"
             >
-              {iniciaisUsuario}
+              {perfil?.avatarUrl && !erroAvatar ? (
+                <img
+                  src={perfil.avatarUrl}
+                  alt={perfil.nomeExibicao || usuarioEmail || "Foto do perfil"}
+                  onError={() => setErroAvatar(true)}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                iniciaisUsuario
+              )}
             </button>
           </div>
         </header>

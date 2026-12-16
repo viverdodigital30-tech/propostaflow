@@ -1064,6 +1064,7 @@ function AppPrivado({
         clientes={clientesDaEmpresa}
         servicos={servicosDaEmpresa}
         assinatura={assinatura}
+        perfil={perfil}
         onMudarAba={setAba}
         onAbrirProposta={setAberta}
         onSelecionarEmpresa={selecionarEmpresa}

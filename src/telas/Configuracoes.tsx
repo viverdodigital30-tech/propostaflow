@@ -910,16 +910,36 @@ export function Configuracoes({
                 )}
 
                 <div className="space-y-1">
-                  <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border-soft)] bg-[var(--sidebar-bg)] px-3 text-xs font-medium text-[var(--ink)] hover:border-[var(--border-strong)]">
-                    <Upload size={13} />
-                    <span>Enviar foto</span>
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      onChange={uploadAvatar}
-                      className="hidden"
-                    />
-                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border-soft)] bg-[var(--sidebar-bg)] px-3 text-xs font-medium text-[var(--ink)] hover:border-[var(--border-strong)]">
+                      <Upload size={13} />
+                      <span>{avatarUrl ? "Trocar foto" : "Enviar foto"}</span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={uploadAvatar}
+                        className="hidden"
+                      />
+                    </label>
+                    {avatarUrl && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            setAvatarUrl("");
+                            await onSalvarPerfil({ avatarUrl: "" });
+                            notificarSucesso("Foto de perfil removida.");
+                          } catch {
+                            setErro("Não foi possível remover a foto.");
+                          }
+                        }}
+                        className="inline-flex h-8 items-center gap-1 rounded-md border border-[var(--border-soft)] bg-[var(--paper)] px-2.5 text-xs font-medium text-[var(--ink-dim)] hover:border-red-500/40 hover:text-red-600"
+                      >
+                        <Trash2 size={12} />
+                        <span>Remover</span>
+                      </button>
+                    )}
+                  </div>
                   <p className="text-[11px] text-[var(--ink-dim)]">JPG, PNG ou WebP até 2 MB</p>
                 </div>
               </div>
