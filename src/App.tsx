@@ -40,6 +40,11 @@ import {
 import { novaProposta, novaPropostaDeModeloProprio } from "./lib/modelos";
 import { varsDoTema } from "./lib/temas";
 import { novoId } from "./lib/util";
+import {
+  inicializarRastreamento,
+  rastrearCadastroCompleto,
+  salvarUtmsNaConta,
+} from "./lib/rastreamento";
 import { LogoPropostaFlow } from "./components/LogoPropostaFlow";
 import { LayoutWorkspace, type AbaWorkspace } from "./components/LayoutWorkspace";
 import { BotaoSuporteFlutuante } from "./components/BotaoSuporteFlutuante";
@@ -64,6 +69,9 @@ const CentralAjuda = lazy(() => import("./telas/CentralAjuda").then((m) => ({ de
 const Editor = lazy(() => import("./telas/Editor").then((m) => ({ default: m.Editor })));
 const Marca = lazy(() => import("./telas/Marca").then((m) => ({ default: m.Marca })));
 const Empresas = lazy(() => import("./telas/Empresas").then((m) => ({ default: m.Empresas })));
+const PainelFundador = lazy(() =>
+  import("./telas/PainelFundador").then((m) => ({ default: m.PainelFundador })),
+);
 
 const colEmpresas = db.colecao<Empresa>("empresas");
 const colPropostas = db.colecao<Proposta>("propostas");
@@ -193,6 +201,10 @@ function AppPrivado({
   const [clienteParaProposta, setClienteParaProposta] = useState<Cliente | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
+
+  useEffect(() => {
+    void inicializarRastreamento();
+  }, []);
 
   useEffect(() => {
     if (!modoNuvem || !supabase) {
@@ -430,6 +442,7 @@ function AppPrivado({
         setMembros(listaMembros);
         setAssinatura(assinaturaInicial);
         if (listaPerfis[0]) setPerfil(listaPerfis[0]);
+        if (sessao?.user?.id) void salvarUtmsNaConta(sessao.user.id);
         setEmpresaAtivaId(inicialId);
         salvarEmpresaAtivaId(inicialId);
         if (contaNovaSemEmpresa && modoNuvem) {
@@ -518,6 +531,7 @@ function AppPrivado({
       <VerificarEmail
         email={sessao.user.email || ""}
         onVerificado={() => {
+          rastrearCadastroCompleto();
           setCarregando(true);
           setEmailVerificado(true);
         }}
@@ -1053,6 +1067,9 @@ function AppPrivado({
   const logsDaEmpresa = logs.filter((l) => l.empresaId === empresaAtiva.id);
   const membrosDaEmpresa = membros.filter((m) => m.empresaId === empresaAtiva.id);
 
+  const ehFundador =
+    modoNuvem && (sessao?.user?.email || "").trim().toLowerCase() === "harolldolima@gmail.com";
+
   return (
     <>
       <Suspense fallback={<main className="p-8 text-sm text-[#63666f]">Carregando...</main>}>
@@ -1065,6 +1082,7 @@ function AppPrivado({
         servicos={servicosDaEmpresa}
         assinatura={assinatura}
         perfil={perfil}
+        ehFundador={ehFundador}
         onMudarAba={setAba}
         onAbrirProposta={setAberta}
         onSelecionarEmpresa={selecionarEmpresa}
@@ -1276,6 +1294,8 @@ function AppPrivado({
         )}
 
         {aba === "ajuda" && <CentralAjuda onIrParaAba={setAba} />}
+
+        {aba === "fundador" && ehFundador && <PainelFundador />}
       </LayoutWorkspace>
       </Suspense>
 

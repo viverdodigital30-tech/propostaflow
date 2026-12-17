@@ -50,7 +50,8 @@ export type AbaWorkspace =
   | "marca"
   | "empresas"
   | "configuracoes"
-  | "ajuda";
+  | "ajuda"
+  | "fundador";
 
 type Props = {
   empresas: Empresa[];
@@ -61,6 +62,7 @@ type Props = {
   servicos: ServicoCatalogo[];
   assinatura?: AssinaturaConta;
   perfil?: PerfilConta;
+  ehFundador?: boolean;
   onMudarAba: (aba: AbaWorkspace) => void;
   onAbrirProposta: (id: string) => void;
   onSelecionarEmpresa: (id: string) => void;
@@ -98,6 +100,7 @@ export function LayoutWorkspace({
   servicos,
   assinatura,
   perfil,
+  ehFundador,
   onMudarAba,
   onAbrirProposta,
   onSelecionarEmpresa,
@@ -205,7 +208,10 @@ export function LayoutWorkspace({
     return usuarioEmail.slice(0, 2).toUpperCase();
   }, [perfil?.nomeExibicao, usuarioEmail]);
 
-  const abaInfo = NAV.find((n) => n.id === aba) ?? NAV[0];
+  const abaInfo =
+    aba === "fundador"
+      ? { id: "fundador" as const, rotulo: "Painel do Fundador", rotuloCurto: "Admin", Icone: Crown }
+      : (NAV.find((n) => n.id === aba) ?? NAV[0]);
 
   return (
     <div
@@ -283,6 +289,27 @@ export function LayoutWorkspace({
               </button>
             );
           })}
+
+          {ehFundador && (
+            <div className="mt-3 border-t border-[var(--border-soft)] pt-3">
+              <button
+                type="button"
+                title={recolhida ? "Painel do Fundador" : undefined}
+                onClick={() => onMudarAba("fundador")}
+                aria-current={aba === "fundador" ? "page" : undefined}
+                className={`relative flex h-9 w-full items-center rounded-md text-sm transition-colors duration-150 ${
+                  recolhida ? "justify-center px-0" : "gap-2.5 px-2.5"
+                } ${
+                  aba === "fundador"
+                    ? "bg-amber-500/15 font-semibold text-amber-700"
+                    : "text-amber-700/90 hover:bg-amber-500/10"
+                }`}
+              >
+                <Crown size={16} className="shrink-0 text-amber-600" />
+                {!recolhida && <span className="flex-1 truncate text-left">Painel do Fundador</span>}
+              </button>
+            </div>
+          )}
         </nav>
 
         <div className="border-t border-[var(--border-soft)] p-3">

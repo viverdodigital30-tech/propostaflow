@@ -49,6 +49,7 @@ import {
   rotuloPlanoTopbar,
   sincronizarCobrancaSyncPay,
 } from "../lib/assinatura";
+import { rastrearCompraConfirmada, rastrearInicioCheckout } from "../lib/rastreamento";
 import type {
   ArtigoMarca,
   AssinaturaConta,
@@ -619,9 +620,16 @@ export function Configuracoes({
     setErro("");
     setPixAtivo(null);
     setPixCopiado(false);
+    const cicloUsar = cicloEscolhido || cicloSelecionado;
     if (cicloEscolhido) {
       setCicloSelecionado(cicloEscolhido);
     }
+    const precoInfo = PRECOS_PLANOS[plano];
+    rastrearInicioCheckout({
+      plano,
+      ciclo: cicloUsar,
+      valor: cicloUsar === "anual" ? precoInfo.anualTotal : precoInfo.mensal,
+    });
     setNomePagador(perfil.nomeExibicao || empresa.nome || "");
     setCpfCnpjPagador(formatarCpfCnpj(assinatura.cpfCnpj || empresa.documento || ""));
     setTelefonePagador(
@@ -728,6 +736,17 @@ export function Configuracoes({
       }
       onAtualizarAssinatura(res.assinatura);
       if (res.pago || res.assinatura.status === "ativa") {
+        if (res.assinatura.valor > 0) {
+          rastrearCompraConfirmada({
+            plano: res.assinatura.plano,
+            ciclo: res.assinatura.ciclo,
+            valor: res.assinatura.valor,
+            referencia:
+              res.assinatura.syncpayIdentifier ||
+              res.assinatura.syncpaySubscriptionToken ||
+              res.assinatura.id,
+          });
+        }
         setPixAtivo(null);
         setModalCheckoutPlano(null);
         notificarSucesso("Pagamento confirmado via Sync Pay! Seu plano e todas as cotas já estão ativos.");
