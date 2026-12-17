@@ -3,10 +3,13 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  Circle,
   Clock,
   Eye,
   FilePlus2,
   RefreshCw,
+  Rocket,
+  X,
 } from "lucide-react";
 import { format, subDays } from "date-fns";
 import type {
@@ -54,6 +57,56 @@ export function Dashboard({
 }: Props) {
   const [periodo, setPeriodo] = useState<Periodo>("90");
   const [atualizando, setAtualizando] = useState(false);
+  const [checklistOculto, setChecklistOculto] = useState(() => {
+    try {
+      return localStorage.getItem(`pf_checklist_oculto_${empresa.id}`) === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  const passosAtivacao = useMemo(
+    () => [
+      {
+        id: "marca",
+        titulo: "Personalizar sua marca",
+        descricao: "Adicione logotipo e cores da sua empresa",
+        feito: Boolean(empresa.logoUrl) || !empresa.exemplo,
+        acaoLabel: "Configurar marca",
+        onClick: () => onMudarAba("marca"),
+      },
+      {
+        id: "cliente",
+        titulo: "Cadastrar seu 1º cliente",
+        descricao: "Salve os contatos para gerar propostas em segundos",
+        feito: clientes.length > 0,
+        acaoLabel: "Ir para clientes",
+        onClick: () => onMudarAba("clientes"),
+      },
+      {
+        id: "proposta",
+        titulo: "Criar sua 1ª proposta comercial",
+        descricao: "Use um modelo pronto ou a redação com IA",
+        feito: propostas.length > 0,
+        acaoLabel: "Criar proposta",
+        onClick: onNovaProposta,
+      },
+      {
+        id: "enviar",
+        titulo: "Compartilhar e rastrear leitura",
+        descricao: "Envie o link público e acompanhe as visualizações",
+        feito: propostas.some(
+          (p) => (p.status ?? "rascunho") !== "rascunho" || (p.visualizacoes ?? 0) > 0,
+        ),
+        acaoLabel: "Ver propostas",
+        onClick: () => onMudarAba("propostas"),
+      },
+    ],
+    [empresa.logoUrl, empresa.exemplo, clientes.length, propostas, onMudarAba, onNovaProposta],
+  );
+
+  const concluidosAtivacao = passosAtivacao.filter((p) => p.feito).length;
+  const mostrarChecklist = !checklistOculto && concluidosAtivacao < passosAtivacao.length;
 
   const filtradas = useMemo(() => {
     if (periodo === "tudo") return propostas;
@@ -249,6 +302,102 @@ export function Dashboard({
           </button>
         </div>
       </div>
+
+      {mostrarChecklist && (
+        <section className="rounded-xl border border-[var(--border-soft)] bg-[var(--paper)] p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <span
+                className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+                style={{
+                  backgroundColor: "color-mix(in srgb, var(--accent) 14%, transparent)",
+                  color: "var(--accent-text)",
+                }}
+              >
+                <Rocket size={16} />
+              </span>
+              <div>
+                <h2 className="text-sm font-semibold text-[var(--ink)]">
+                  Primeiros passos no PropostaFlow
+                </h2>
+                <p className="mt-0.5 text-xs text-[var(--ink-dim)]">
+                  Complete estas {passosAtivacao.length} etapas rápidas para enviar sua primeira
+                  proposta rastreada ({concluidosAtivacao}/{passosAtivacao.length} concluídas).
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              aria-label="Ocultar checklist de primeiros passos"
+              onClick={() => {
+                setChecklistOculto(true);
+                try {
+                  localStorage.setItem(`pf_checklist_oculto_${empresa.id}`, "1");
+                } catch {
+                  // ignora
+                }
+              }}
+              className="rounded-md p-1 text-[var(--ink-dim)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)]"
+            >
+              <X size={15} />
+            </button>
+          </div>
+
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[var(--paper-2)]">
+            <div
+              className="h-full rounded-full transition-all duration-300"
+              style={{
+                width: `${Math.round((concluidosAtivacao / passosAtivacao.length) * 100)}%`,
+                backgroundColor: "var(--accent)",
+              }}
+            />
+          </div>
+
+          <div className="mt-4 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+            {passosAtivacao.map((passo) => (
+              <button
+                key={passo.id}
+                type="button"
+                onClick={passo.onClick}
+                className={`flex flex-col justify-between rounded-lg border p-3 text-left transition-colors ${
+                  passo.feito
+                    ? "border-emerald-500/30 bg-emerald-500/5"
+                    : "border-[var(--border-soft)] bg-[var(--sidebar-bg)] hover:border-[var(--accent)]"
+                }`}
+              >
+                <div className="flex items-start gap-2">
+                  {passo.feito ? (
+                    <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-600" />
+                  ) : (
+                    <Circle size={15} className="mt-0.5 shrink-0 text-[var(--ink-dim)]" />
+                  )}
+                  <div className="min-w-0">
+                    <p
+                      className={`text-xs font-semibold ${
+                        passo.feito ? "text-emerald-700 line-through" : "text-[var(--ink)]"
+                      }`}
+                    >
+                      {passo.titulo}
+                    </p>
+                    <p className="mt-0.5 text-[11px] leading-snug text-[var(--ink-dim)]">
+                      {passo.descricao}
+                    </p>
+                  </div>
+                </div>
+                {!passo.feito && (
+                  <span
+                    className="mt-2.5 inline-flex items-center gap-1 text-[11px] font-semibold"
+                    style={{ color: "var(--accent-text)" }}
+                  >
+                    {passo.acaoLabel} <ArrowRight size={11} />
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5 tabular-nums">
         <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--paper)] p-4">

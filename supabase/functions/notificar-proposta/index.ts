@@ -175,9 +175,12 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // 2. EVENTOS DE LINK PÚBLICO ("visualizada" | "aceita")
+    // 2. EVENTOS DE LINK PÚBLICO ("visualizada" | "aceita" | "pedido_ajuste" | "obter_assinatura")
     const token = String(body.token || "").trim();
-    if (token.length < 12 || !["visualizada", "aceita"].includes(evento)) {
+    if (
+      token.length < 12 ||
+      !["visualizada", "aceita", "pedido_ajuste", "obter_assinatura"].includes(evento)
+    ) {
       return new Response(JSON.stringify({ ok: false, erro: "Parâmetros inválidos." }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -194,6 +197,24 @@ Deno.serve(async (req: Request) => {
     if (!proposta?.owner_id) {
       return new Response(JSON.stringify({ ok: false, erro: "Proposta não localizada." }), {
         status: 404,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (evento === "obter_assinatura") {
+      const { data: evAssin } = await supabaseAdmin
+        .from("proposta_eventos")
+        .select("metadata")
+        .eq("proposta_id", proposta.id)
+        .eq("tipo", "assinatura_visual")
+        .order("criado_em", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      const imagem =
+        typeof evAssin?.metadata?.imagem === "string" ? evAssin.metadata.imagem : "";
+      return new Response(JSON.stringify({ ok: true, assinaturaImagem: imagem }), {
+        status: 200,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -218,6 +239,100 @@ Deno.serve(async (req: Request) => {
     const cliente = escapeHtml(proposta.cliente_nome || "Seu cliente");
     const empresaEmissora = escapeHtml(proposta.empresa_nome || "Sua empresa");
     const valorFormatado = formatarBrl(calcularTotalProposta(proposta.itens, proposta.desconto));
+
+    if (evento === "pedido_ajuste") {
+      const mensagem = String(body.mensagem || "").trim().slice(0, 1200);
+      if (mensagem.length < 5) {
+        return new Response(
+          JSON.stringify({ ok: false, erro: "Descreva brevemente o ajuste desejado." }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      // Cooldown anti-spam de 2 minutos por proposta
+      const doisMinAtras = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+      const { data: recenteAjuste } = await supabaseAdmin
+        .from("proposta_eventos")
+        .select("id")
+        .eq("proposta_id", proposta.id)
+        .eq("tipo", "ajuste_solicitado")
+        .gte("criado_em", doisMinAtras)
+        .limit(1);
+
+      if (recenteAjuste && recenteAjuste.length > 0) {
+        return new Response(
+          JSON.stringify({
+            ok: false,
+            erro: "Seu último pedido acabou de ser enviado. Aguarde um instante antes de enviar outro.",
+          }),
+          { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      const nomeSolicitante = String(body.nome || proposta.cliente_nome || "Cliente")
+        .trim()
+        .slice(0, 120);
+      const emailSolicitante = String(body.email || "").trim().slice(0, 160);
+
+      await supabaseAdmin.from("proposta_eventos").insert({
+        owner_id: proposta.owner_id,
+        proposta_id: proposta.id,
+        tipo: "ajuste_solicitado",
+        descricao: `Pedido de ajuste de ${nomeSolicitante}: ${mensagem.slice(0, 180)}`,
+        metadata: {
+          nome: nomeSolicitante,
+          email: emailSolicitante,
+          mensagem,
+        },
+      });
+
+      if (["enviada", "visualizada", "rascunho"].includes(String(proposta.status || ""))) {
+        await supabaseAdmin
+          .from("propostas")
+          .update({
+            status: "negociando",
+            atualizado_em: new Date().toISOString(),
+          })
+          .eq("id", proposta.id);
+      }
+
+      const htmlAjuste = `
+        <div style="font-family: Inter, -apple-system, sans-serif; background-color: #f4f5f7; padding: 32px 16px;">
+          <div style="max-width: 520px; margin: 0 auto; background: #ffffff; border: 1px solid #e4e4e7; border-radius: 14px; overflow: hidden;">
+            <div style="background: #d97706; padding: 20px 28px;">
+              <span style="color: #ffffff; font-size: 17px; font-weight: 700;">Pedido de Ajuste · PropostaFlow</span>
+            </div>
+            <div style="padding: 28px; color: #09090b;">
+              <h1 style="margin: 0 0 12px; font-size: 20px;">${escapeHtml(nomeSolicitante)} pediu um ajuste na proposta</h1>
+              <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 16px; margin: 0 0 18px; font-size: 13px; color: #78350f;">
+                <p style="margin: 0 0 6px;"><strong>Proposta:</strong> ${titulo} (${valorFormatado})</p>
+                ${emailSolicitante ? `<p style="margin: 0 0 6px;"><strong>E-mail:</strong> ${escapeHtml(emailSolicitante)}</p>` : ""}
+                <p style="margin: 8px 0 0; white-space: pre-line;"><strong>Mensagem do cliente:</strong><br/>${escapeHtml(mensagem)}</p>
+              </div>
+              <p style="margin: 0 0 18px; font-size: 13px; color: #52525b;">
+                Movemos automaticamente esta proposta para <strong>Em negociação</strong> no seu Pipeline.
+              </p>
+              <a href="https://propostasflow.com.br/app" style="display: inline-block; background: #0284c7; color: #ffffff; text-decoration: none; font-weight: 600; font-size: 14px; padding: 12px 22px; border-radius: 999px;">
+                Ajustar proposta no PropostaFlow
+              </a>
+            </div>
+          </div>
+        </div>
+      `;
+
+      await enviarEmailResend(
+        resendApiKey,
+        ownerEmail,
+        `💬 Pedido de ajuste em "${proposta.titulo || "Proposta"}" (${nomeSolicitante})`,
+        htmlAjuste,
+        `${nomeSolicitante} solicitou um ajuste na proposta "${proposta.titulo}": ${mensagem}. Acesse https://propostasflow.com.br/app`,
+      );
+
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     if (evento === "visualizada") {
       if (prefs?.proposta_aberta?.email === false) {
@@ -296,6 +411,29 @@ Deno.serve(async (req: Request) => {
     }
 
     // EVENTO === "aceita"
+    const assinaturaImagem = String(body.assinaturaImagem || "").trim();
+    if (
+      assinaturaImagem.startsWith("data:image/png;base64,") &&
+      assinaturaImagem.length <= 160_000
+    ) {
+      const { data: jaAssin } = await supabaseAdmin
+        .from("proposta_eventos")
+        .select("id")
+        .eq("proposta_id", proposta.id)
+        .eq("tipo", "assinatura_visual")
+        .limit(1);
+
+      if (!jaAssin || jaAssin.length === 0) {
+        await supabaseAdmin.from("proposta_eventos").insert({
+          owner_id: proposta.owner_id,
+          proposta_id: proposta.id,
+          tipo: "assinatura_visual",
+          descricao: "Rubrica manuscrita anexada ao aceite eletrônico",
+          metadata: { imagem: assinaturaImagem },
+        });
+      }
+    }
+
     const { data: jaEnviado } = await supabaseAdmin
       .from("proposta_eventos")
       .select("id")

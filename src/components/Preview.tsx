@@ -35,7 +35,15 @@ function BlocoEditorial({
   );
 }
 
-export function Preview({ p, empresa }: { p: Proposta; empresa?: Empresa }) {
+export function Preview({
+  p,
+  empresa,
+  assinaturaImagem,
+}: {
+  p: Proposta;
+  empresa?: Empresa;
+  assinaturaImagem?: string;
+}) {
   const desc = valorDesconto(p);
   const fin = resumoFinanceiro(p);
   const datas = datasProposta(p);
@@ -316,10 +324,19 @@ export function Preview({ p, empresa }: { p: Proposta; empresa?: Empresa }) {
                   <p className="mt-0.5 text-[11px]">Proponente</p>
                 </div>
               </div>
-              <div>
+              <div className="flex flex-col justify-end">
+                {assinaturaImagem && (
+                  <div className="mb-1 flex h-12 items-end">
+                    <img
+                      src={assinaturaImagem}
+                      alt="Rubrica eletrônica do cliente"
+                      className="max-h-12 max-w-[210px] object-contain"
+                    />
+                  </div>
+                )}
                 <div className="border-t pt-2.5" style={{ borderColor: "var(--border-strong)" }}>
                   <p className="font-medium" style={{ color: "var(--ink)" }}>
-                    {p.clienteNome || "Cliente"}
+                    {p.aceiteNome || p.clienteNome || "Cliente"}
                   </p>
                   <p className="mt-0.5 text-[11px]">
                     {p.clienteEmpresa ? `Aceite · ${p.clienteEmpresa}` : "Aceite do cliente"}

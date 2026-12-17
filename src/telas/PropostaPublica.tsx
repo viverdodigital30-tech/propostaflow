@@ -1,14 +1,37 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, CheckCircle2, FileDown, Loader2, ShieldCheck } from "lucide-react";
+import {
+  Check,
+  CheckCircle2,
+  FileDown,
+  Loader2,
+  MessageCircle,
+  MessageSquarePlus,
+  Send,
+  ShieldCheck,
+} from "lucide-react";
 import { format } from "date-fns";
 import type { Proposta } from "../lib/tipos";
 import { buscarPropostaPublica, enviarTelemetriaLeitura, registrarAceitePublico } from "../lib/propostaPublica";
-import { dispararNotificacaoProposta } from "../lib/assinatura";
+import {
+  dispararNotificacaoProposta,
+  obterAssinaturaVisualProposta,
+  solicitarAjusteProposta,
+} from "../lib/assinatura";
 import { varsDoTema } from "../lib/temas";
 import { datasProposta, formatarResumoValor } from "../lib/util";
 import { AvatarEmpresa } from "../components/AvatarEmpresa";
 import { EstilosImpressao } from "../components/EstilosImpressao";
 import { Preview } from "../components/Preview";
+import { QuadroAssinatura } from "../components/QuadroAssinatura";
+
+function extrairWhatsAppEmpresa(contato?: string): string | null {
+  if (!contato) return null;
+  const matches = contato.match(/(?:\+?55\s*)?(?:\(?\d{2}\)?\s*)?9?\d{4}[-.\s]?\d{4}/g);
+  if (!matches || matches.length === 0) return null;
+  const digitos = matches[0].replace(/\D/g, "");
+  if (digitos.length < 10) return null;
+  return digitos.startsWith("55") ? digitos : `55${digitos}`;
+}
 
 type Props = {
   token: string;
@@ -23,9 +46,16 @@ export function PropostaPublica({ token }: Props) {
   const [documento, setDocumento] = useState("");
   const [email, setEmail] = useState("");
   const [observacao, setObservacao] = useState("");
+  const [assinaturaImagem, setAssinaturaImagem] = useState("");
   const [concordo, setConcordo] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [erroAceite, setErroAceite] = useState("");
+
+  const [ajusteAberto, setAjusteAberto] = useState(false);
+  const [mensagemAjuste, setMensagemAjuste] = useState("");
+  const [enviandoAjuste, setEnviandoAjuste] = useState(false);
+  const [erroAjuste, setErroAjuste] = useState("");
+  const [ajusteEnviado, setAjusteEnviado] = useState(false);
 
   const carregou = useRef(false);
   const secaoAceiteRef = useRef<HTMLDivElement>(null);
@@ -133,6 +163,10 @@ export function PropostaPublica({ token }: Props) {
           document.title = `${dados.titulo || "Proposta"} | ${dados.empresaNome || "PropostaFlow"}`;
           if (dados.status !== "aceita") {
             void dispararNotificacaoProposta({ evento: "visualizada", token });
+          } else {
+            void obterAssinaturaVisualProposta(token).then((img) => {
+              if (img) setAssinaturaImagem(img);
+            });
           }
         }
       } catch {
@@ -170,7 +204,11 @@ export function PropostaPublica({ token }: Props) {
         email: email.trim(),
         observacao: observacao.trim(),
       });
-      void dispararNotificacaoProposta({ evento: "aceita", token });
+      void dispararNotificacaoProposta({
+        evento: "aceita",
+        token,
+        assinaturaImagem: assinaturaImagem || undefined,
+      });
       setProposta((antiga) =>
         antiga
           ? {
@@ -189,6 +227,35 @@ export function PropostaPublica({ token }: Props) {
       setErroAceite(e?.message || "Não foi possível registrar o aceite agora.");
     } finally {
       setEnviando(false);
+    }
+  };
+
+  const enviarPedidoAjuste = async (ev: React.FormEvent) => {
+    ev.preventDefault();
+    if (!proposta) return;
+    setErroAjuste("");
+    if (mensagemAjuste.trim().length < 5) {
+      setErroAjuste("Escreva brevemente qual ajuste ou dúvida você gostaria de enviar.");
+      return;
+    }
+    try {
+      setEnviandoAjuste(true);
+      const res = await solicitarAjusteProposta({
+        token,
+        nome: nome.trim() || proposta.clienteNome || "",
+        email: email.trim(),
+        mensagem: mensagemAjuste.trim(),
+      });
+      if (!res.ok) {
+        setErroAjuste(res.erro || "Não foi possível enviar sua mensagem agora.");
+        return;
+      }
+      setAjusteEnviado(true);
+      setMensagemAjuste("");
+    } catch {
+      setErroAjuste("Erro de conexão ao enviar pedido de ajuste.");
+    } finally {
+      setEnviandoAjuste(false);
     }
   };
 
@@ -218,6 +285,12 @@ export function PropostaPublica({ token }: Props) {
   const aceita = proposta.status === "aceita" && Boolean(proposta.aceitaEm);
   const recusada = proposta.status === "recusada";
   const datas = datasProposta(proposta);
+  const whatsappEmpresa = extrairWhatsAppEmpresa(proposta.empresaContato);
+  const linkWhatsAppProposta = whatsappEmpresa
+    ? `https://wa.me/${whatsappEmpresa}?text=${encodeURIComponent(
+        `Olá! Estou visualizando a proposta "${proposta.titulo || proposta.codigo || ""}" e gostaria de tirar uma dúvida.`,
+      )}`
+    : null;
 
   return (
     <div
@@ -280,7 +353,7 @@ export function PropostaPublica({ token }: Props) {
 
       <main className="studio-canvas px-4 py-6 sm:px-6 sm:py-10 print:bg-white print:p-0">
         <div className="mx-auto max-w-[794px] space-y-6">
-          <Preview p={proposta} />
+          <Preview p={proposta} assinaturaImagem={assinaturaImagem} />
 
           <div
             ref={secaoAceiteRef}
@@ -333,6 +406,18 @@ export function PropostaPublica({ token }: Props) {
                     <div className="sm:col-span-2">
                       <p className="text-[var(--ink-dim)]">Observações do cliente</p>
                       <p className="mt-0.5 text-[var(--ink)]">{proposta.aceiteObservacao}</p>
+                    </div>
+                  )}
+                  {assinaturaImagem && (
+                    <div className="sm:col-span-2">
+                      <p className="text-[var(--ink-dim)]">Rubrica eletrônica registrada</p>
+                      <div className="mt-1 inline-flex rounded border border-[var(--border-soft)] bg-white px-3 py-1.5">
+                        <img
+                          src={assinaturaImagem}
+                          alt="Rubrica do aprovador"
+                          className="max-h-14 max-w-[220px] object-contain"
+                        />
+                      </div>
                     </div>
                   )}
                   {proposta.aceiteHash && (
@@ -433,6 +518,10 @@ export function PropostaPublica({ token }: Props) {
                       className="w-full rounded-md border border-[var(--border-soft)] bg-[var(--paper)] px-3 py-2 text-sm text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none"
                     />
                   </label>
+
+                  <div className="sm:col-span-2">
+                    <QuadroAssinatura onChange={setAssinaturaImagem} />
+                  </div>
                 </div>
 
                 <label className="flex cursor-pointer items-start gap-2.5 text-xs text-[var(--ink-dim)]">
@@ -474,6 +563,90 @@ export function PropostaPublica({ token }: Props) {
               </form>
             )}
           </div>
+
+          {!aceita && !recusada && (
+            <div className="rounded-lg border border-[var(--border-soft)] bg-[var(--paper)] p-5 shadow-sm print:hidden">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-[var(--ink)]">
+                    Precisa ajustar algum detalhe ou tirar uma dúvida?
+                  </p>
+                  <p className="mt-0.5 text-xs text-[var(--ink-dim)]">
+                    Envie um comentário direto para {proposta.empresaNome || "o consultor"} antes
+                    de aprovar.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {linkWhatsAppProposta && (
+                    <a
+                      href={linkWhatsAppProposta}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-md bg-emerald-600 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700"
+                    >
+                      <MessageCircle size={14} />
+                      <span>Falar no WhatsApp</span>
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAjusteAberto((v) => !v);
+                      setAjusteEnviado(false);
+                      setErroAjuste("");
+                    }}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--paper)] px-3.5 text-xs font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--paper-2)]"
+                  >
+                    <MessageSquarePlus size={14} />
+                    <span>{ajusteAberto ? "Fechar formulário" : "Solicitar ajuste"}</span>
+                  </button>
+                </div>
+              </div>
+
+              {ajusteAberto && (
+                <form
+                  onSubmit={enviarPedidoAjuste}
+                  className="mt-4 space-y-3 border-t border-[var(--border-soft)] pt-4"
+                >
+                  {ajusteEnviado ? (
+                    <div className="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-medium text-emerald-700">
+                      <CheckCircle2 size={15} className="shrink-0" />
+                      <span>
+                        Pedido enviado! {proposta.empresaNome || "O responsável"} já recebeu seu
+                        comentário por e-mail e retornará em breve.
+                      </span>
+                    </div>
+                  ) : (
+                    <>
+                      <textarea
+                        rows={3}
+                        required
+                        value={mensagemAjuste}
+                        onChange={(e) => setMensagemAjuste(e.target.value)}
+                        placeholder="Ex.: Podemos parcelar em 3x no boleto? Ou ajustar o prazo de entrega para 15 dias?"
+                        className="w-full rounded-md border border-[var(--border-soft)] bg-[var(--paper)] px-3 py-2 text-sm text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none"
+                      />
+                      {erroAjuste && <p className="text-xs font-medium text-red-500">{erroAjuste}</p>}
+                      <div className="flex justify-end">
+                        <button
+                          type="submit"
+                          disabled={enviandoAjuste}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[var(--ink)] px-4 text-xs font-semibold text-[var(--paper)] transition-opacity hover:opacity-90 disabled:opacity-60"
+                        >
+                          {enviandoAjuste ? (
+                            <Loader2 size={13} className="animate-spin" />
+                          ) : (
+                            <Send size={13} />
+                          )}
+                          <span>Enviar pedido de ajuste</span>
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </form>
+              )}
+            </div>
+          )}
         </div>
       </main>
     </div>

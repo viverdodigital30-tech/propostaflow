@@ -411,7 +411,8 @@ export async function garantirPlanosSyncPay(): Promise<void> {
 
 export async function dispararNotificacaoProposta(
   payload:
-    | { evento: "visualizada" | "aceita"; token: string }
+    | { evento: "visualizada"; token: string }
+    | { evento: "aceita"; token: string; assinaturaImagem?: string }
     | { evento: "convite_equipe"; membroId: string },
 ): Promise<void> {
   if (!supabase) return;
@@ -421,5 +422,44 @@ export async function dispararNotificacaoProposta(
     });
   } catch {
     // Disparo em segundo plano: falhas de rede nunca bloqueiam a experiência do usuário
+  }
+}
+
+export async function solicitarAjusteProposta(params: {
+  token: string;
+  nome?: string;
+  email?: string;
+  mensagem: string;
+}): Promise<{ ok: boolean; erro?: string }> {
+  if (!supabase) {
+    return { ok: false, erro: "Conexão indisponível no momento." };
+  }
+  const { data, error } = await supabase.functions.invoke("notificar-proposta", {
+    body: {
+      evento: "pedido_ajuste",
+      token: params.token,
+      nome: params.nome || "",
+      email: params.email || "",
+      mensagem: params.mensagem,
+    },
+  });
+  if (error || !data?.ok) {
+    return {
+      ok: false,
+      erro: data?.erro || error?.message || "Não foi possível enviar o pedido de ajuste.",
+    };
+  }
+  return { ok: true };
+}
+
+export async function obterAssinaturaVisualProposta(token: string): Promise<string> {
+  if (!supabase || !token) return "";
+  try {
+    const { data } = await supabase.functions.invoke("notificar-proposta", {
+      body: { evento: "obter_assinatura", token },
+    });
+    return typeof data?.assinaturaImagem === "string" ? data.assinaturaImagem : "";
+  } catch {
+    return "";
   }
 }
