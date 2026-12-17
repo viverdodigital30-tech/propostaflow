@@ -10,10 +10,13 @@ import {
   Loader2,
   Megaphone,
   MessageCircle,
+  Plus,
   RefreshCw,
   Search,
   ShieldCheck,
   Sparkles,
+  Tag,
+  Trash2,
   TrendingUp,
   Users,
 } from "lucide-react";
@@ -68,6 +71,17 @@ type KpisFundador = {
   pagantesAtivos: number;
   canceladas: number;
   mrr: number;
+};
+
+type CupomPromo = {
+  codigo: string;
+  descricao: string;
+  percentual_desconto: number;
+  ativo: boolean;
+  max_usos: number | null;
+  usos_atuais: number;
+  valido_ate: string | null;
+  criado_em: string;
 };
 
 type FiltroLista =
@@ -125,15 +139,23 @@ function rotuloOrigem(c: ContaFundador): string {
 }
 
 export function PainelFundador() {
-  const [abaInterna, setAbaInterna] = useState<"clientes" | "anuncios">("clientes");
+  const [abaInterna, setAbaInterna] = useState<"clientes" | "anuncios" | "cupons">("clientes");
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
   const [avisoSucesso, setAvisoSucesso] = useState("");
   const [kpis, setKpis] = useState<KpisFundador | null>(null);
   const [contas, setContas] = useState<ContaFundador[]>([]);
+  const [cupons, setCupons] = useState<CupomPromo[]>([]);
   const [filtro, setFiltro] = useState<FiltroLista>("todos");
   const [busca, setBusca] = useState("");
   const [copiadoId, setCopiadoId] = useState("");
+
+  const [salvandoCupom, setSalvandoCupom] = useState(false);
+  const [novoCodigoCupom, setNovoCodigoCupom] = useState("");
+  const [novoDescontoCupom, setNovoDescontoCupom] = useState("15");
+  const [novoMaxUsosCupom, setNovoMaxUsosCupom] = useState("");
+  const [novoValidoAteCupom, setNovoValidoAteCupom] = useState("");
+  const [novaDescCupom, setNovaDescCupom] = useState("");
 
   const [salvandoPixels, setSalvandoPixels] = useState(false);
   const [metaPixelId, setMetaPixelId] = useState("");
@@ -160,6 +182,7 @@ export function PainelFundador() {
       }
       setKpis(data.kpis);
       setContas(Array.isArray(data.contas) ? data.contas : []);
+      setCupons(Array.isArray(data.cupons) ? data.cupons : []);
       const r: ConfigRastreamento | undefined = data.rastreamento;
       if (r) {
         setMetaPixelId(r.metaPixelId || "");
@@ -209,6 +232,64 @@ export function PainelFundador() {
     } finally {
       setSalvandoPixels(false);
     }
+  };
+
+  const criarCupom = async (ev: React.FormEvent) => {
+    ev.preventDefault();
+    if (!supabase) return;
+    setSalvandoCupom(true);
+    setErro("");
+    setAvisoSucesso("");
+    try {
+      const { data, error } = await supabase.functions.invoke("painel-fundador", {
+        body: {
+          acao: "criar_cupom",
+          codigo: novoCodigoCupom,
+          percentualDesconto: Number(novoDescontoCupom),
+          maxUsos: novoMaxUsosCupom ? Number(novoMaxUsosCupom) : null,
+          validoAte: novoValidoAteCupom || "",
+          descricao: novaDescCupom,
+        },
+      });
+      if (error || !data?.ok) {
+        setErro(data?.erro || error?.message || "Não foi possível criar o cupom.");
+        return;
+      }
+      setNovoCodigoCupom("");
+      setNovoMaxUsosCupom("");
+      setNovoValidoAteCupom("");
+      setNovaDescCupom("");
+      setAvisoSucesso(`Cupom ${data.cupom.codigo} (${data.cupom.percentual_desconto}% OFF) criado e pronto para uso!`);
+      await carregarDados();
+    } finally {
+      setSalvandoCupom(false);
+    }
+  };
+
+  const alternarCupom = async (codigo: string, ativo: boolean) => {
+    if (!supabase) return;
+    setErro("");
+    const { data, error } = await supabase.functions.invoke("painel-fundador", {
+      body: { acao: "alternar_cupom", codigo, ativo },
+    });
+    if (error || !data?.ok) {
+      setErro(data?.erro || "Erro ao alterar status do cupom.");
+      return;
+    }
+    setCupons((prev) => prev.map((c) => (c.codigo === codigo ? { ...c, ativo } : c)));
+  };
+
+  const excluirCupom = async (codigo: string) => {
+    if (!supabase) return;
+    setErro("");
+    const { data, error } = await supabase.functions.invoke("painel-fundador", {
+      body: { acao: "excluir_cupom", codigo },
+    });
+    if (error || !data?.ok) {
+      setErro(data?.erro || "Erro ao excluir cupom.");
+      return;
+    }
+    setCupons((prev) => prev.filter((c) => c.codigo !== codigo));
   };
 
   const contasFiltradas = useMemo(() => {
@@ -387,9 +468,22 @@ export function PainelFundador() {
             </span>
           )}
         </button>
+
+        <button
+          type="button"
+          onClick={() => setAbaInterna("cupons")}
+          className={`inline-flex h-9 items-center gap-2 rounded-lg px-4 text-xs font-semibold transition-colors ${
+            abaInterna === "cupons"
+              ? "bg-[var(--accent)] text-[var(--on-accent)]"
+              : "border border-[var(--border-soft)] bg-[var(--paper)] text-[var(--ink-dim)] hover:text-[var(--ink)]"
+          }`}
+        >
+          <Tag size={14} />
+          <span>Cupons de Desconto ({cupons.length})</span>
+        </button>
       </div>
 
-      {abaInterna === "clientes" ? (
+      {abaInterna === "clientes" && (
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-1.5">
@@ -563,7 +657,9 @@ export function PainelFundador() {
             )}
           </div>
         </section>
-      ) : (
+      )}
+
+      {abaInterna === "anuncios" && (
         <section className="grid gap-6 lg:grid-cols-3">
           <form
             onSubmit={salvarPixels}
@@ -720,6 +816,171 @@ export function PainelFundador() {
               <ExternalLink size={12} />
             </a>
           </aside>
+        </section>
+      )}
+
+      {abaInterna === "cupons" && (
+        <section className="grid gap-6 lg:grid-cols-3">
+          <form
+            onSubmit={criarCupom}
+            className="space-y-4 rounded-xl border border-[var(--border-soft)] bg-[var(--paper)] p-5"
+          >
+            <div>
+              <h2 className="text-base font-semibold text-[var(--ink)]">Criar novo cupom</h2>
+              <p className="mt-0.5 text-xs text-[var(--ink-dim)]">
+                O desconto é aplicado automaticamente no valor real cobrado na Sync Pay (PIX ou
+                recorrente).
+              </p>
+            </div>
+
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-[var(--ink-dim)]">Código do cupom</span>
+              <input
+                type="text"
+                required
+                value={novoCodigoCupom}
+                onChange={(e) => setNovoCodigoCupom(e.target.value.toUpperCase())}
+                placeholder="Ex.: LANCAMENTO15"
+                className="h-9 w-full rounded-md border border-[var(--border-soft)] bg-[var(--paper)] px-3 font-mono text-sm uppercase text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none"
+              />
+            </label>
+
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block space-y-1">
+                <span className="text-xs font-medium text-[var(--ink-dim)]">Desconto (%)</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={90}
+                  required
+                  value={novoDescontoCupom}
+                  onChange={(e) => setNovoDescontoCupom(e.target.value)}
+                  className="h-9 w-full rounded-md border border-[var(--border-soft)] bg-[var(--paper)] px-3 text-sm text-[var(--ink)] tabular-nums focus:border-[var(--accent)] focus:outline-none"
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-xs font-medium text-[var(--ink-dim)]">
+                  Limite usos (opc.)
+                </span>
+                <input
+                  type="number"
+                  min={1}
+                  value={novoMaxUsosCupom}
+                  onChange={(e) => setNovoMaxUsosCupom(e.target.value)}
+                  placeholder="Ilimitado"
+                  className="h-9 w-full rounded-md border border-[var(--border-soft)] bg-[var(--paper)] px-3 text-sm text-[var(--ink)] tabular-nums focus:border-[var(--accent)] focus:outline-none"
+                />
+              </label>
+            </div>
+
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-[var(--ink-dim)]">
+                Válido até (opcional)
+              </span>
+              <input
+                type="date"
+                value={novoValidoAteCupom}
+                onChange={(e) => setNovoValidoAteCupom(e.target.value)}
+                className="h-9 w-full rounded-md border border-[var(--border-soft)] bg-[var(--paper)] px-3 text-sm text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none"
+              />
+            </label>
+
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-[var(--ink-dim)]">
+                Observação interna (opcional)
+              </span>
+              <input
+                type="text"
+                value={novaDescCupom}
+                onChange={(e) => setNovaDescCupom(e.target.value)}
+                placeholder="Ex.: Campanha de lançamento Instagram"
+                className="h-9 w-full rounded-md border border-[var(--border-soft)] bg-[var(--paper)] px-3 text-xs text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none"
+              />
+            </label>
+
+            <button
+              type="submit"
+              disabled={salvandoCupom}
+              className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] hover:opacity-90 disabled:opacity-60"
+            >
+              {salvandoCupom ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
+              <span>Criar cupom promocional</span>
+            </button>
+          </form>
+
+          <div className="overflow-hidden rounded-xl border border-[var(--border-soft)] bg-[var(--paper)] lg:col-span-2">
+            <div className="border-b border-[var(--border-soft)] bg-[var(--sidebar-bg)] px-4 py-3 text-xs font-semibold text-[var(--ink)]">
+              Cupons cadastrados
+            </div>
+            {cupons.length === 0 ? (
+              <div className="px-6 py-12 text-center text-xs text-[var(--ink-dim)]">
+                Nenhum cupom criado ainda. Crie um código ao lado (ex.: <strong>LANCAMENTO15</strong>)
+                para enviar em anúncios de remarketing ou no WhatsApp.
+              </div>
+            ) : (
+              <div className="divide-y divide-[var(--border-soft)]">
+                {cupons.map((cp) => (
+                  <div
+                    key={cp.codigo}
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="rounded bg-[var(--sidebar-bg)] px-2 py-0.5 font-mono text-xs font-bold text-[var(--ink)]">
+                          {cp.codigo}
+                        </span>
+                        <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                          -{cp.percentual_desconto}% OFF
+                        </span>
+                        {!cp.ativo && (
+                          <span className="rounded-full bg-slate-500/15 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                            Pausado
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 text-[11px] text-[var(--ink-dim)]">
+                        Usos: <strong>{cp.usos_atuais}</strong>
+                        {cp.max_usos ? ` / ${cp.max_usos}` : " (ilimitado)"}
+                        {cp.valido_ate ? ` · Até ${formatarDataCurta(cp.valido_ate)}` : ""}
+                        {cp.descricao ? ` · ${cp.descricao}` : ""}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void copiarEmail(cp.codigo, `cp-${cp.codigo}`)}
+                        className="inline-flex h-7 items-center gap-1 rounded border border-[var(--border-soft)] px-2 text-[11px] font-medium text-[var(--ink)] hover:bg-[var(--paper-2)]"
+                      >
+                        {copiadoId === `cp-${cp.codigo}` ? (
+                          <Check size={11} className="text-emerald-600" />
+                        ) : (
+                          <Copy size={11} />
+                        )}
+                        <span>{copiadoId === `cp-${cp.codigo}` ? "Copiado" : "Copiar"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void alternarCupom(cp.codigo, !cp.ativo)}
+                        className="h-7 rounded border border-[var(--border-soft)] px-2 text-[11px] font-medium text-[var(--ink-dim)] hover:text-[var(--ink)]"
+                      >
+                        {cp.ativo ? "Pausar" : "Ativar"}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Excluir cupom ${cp.codigo}`}
+                        onClick={() => void excluirCupom(cp.codigo)}
+                        className="flex h-7 w-7 items-center justify-center rounded border border-[var(--border-soft)] text-[var(--ink-dim)] hover:border-rose-500/40 hover:text-rose-600"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </section>
       )}
     </div>

@@ -48,6 +48,7 @@ import {
   PRECOS_PLANOS,
   rotuloPlanoTopbar,
   sincronizarCobrancaSyncPay,
+  validarCupomPromocional,
 } from "../lib/assinatura";
 import { rastrearCompraConfirmada, rastrearInicioCheckout } from "../lib/rastreamento";
 import type {
@@ -265,6 +266,14 @@ export function Configuracoes({
   const [processandoCobranca, setProcessandoCobranca] = useState(false);
   const [sincronizandoFatura, setSincronizandoFatura] = useState(false);
   const [confirmandoCancelamento, setConfirmandoCancelamento] = useState(false);
+  const [cupomDigitado, setCupomDigitado] = useState("");
+  const [cupomAplicado, setCupomAplicado] = useState<{
+    codigo: string;
+    percentualDesconto: number;
+    descricao: string;
+  } | null>(null);
+  const [validandoCupom, setValidandoCupom] = useState(false);
+  const [erroCupom, setErroCupom] = useState("");
 
   useEffect(() => {
     setEmpForm(empresa);
@@ -620,6 +629,9 @@ export function Configuracoes({
     setErro("");
     setPixAtivo(null);
     setPixCopiado(false);
+    setErroCupom("");
+    setCupomDigitado("");
+    setCupomAplicado(null);
     const cicloUsar = cicloEscolhido || cicloSelecionado;
     if (cicloEscolhido) {
       setCicloSelecionado(cicloEscolhido);
@@ -673,6 +685,24 @@ export function Configuracoes({
     }
   };
 
+  const aplicarCupomCheckout = async () => {
+    const cod = cupomDigitado.trim().toUpperCase();
+    if (!cod) return;
+    setErroCupom("");
+    setValidandoCupom(true);
+    try {
+      const res = await validarCupomPromocional(cod);
+      if (!res.ok || !res.cupom) {
+        setCupomAplicado(null);
+        setErroCupom(res.erro || "Cupom inválido ou expirado.");
+        return;
+      }
+      setCupomAplicado(res.cupom);
+    } finally {
+      setValidandoCupom(false);
+    }
+  };
+
   const confirmarCobrancaSyncPay = async (ev: React.FormEvent) => {
     ev.preventDefault();
     if (!modalCheckoutPlano) return;
@@ -690,6 +720,7 @@ export function Configuracoes({
         nome: nomePagador,
         telefone: telefonePagador,
         formaPagamento,
+        codigoCupom: cupomAplicado?.codigo,
         contaCriadaEm,
       });
       if (!res.ok || !res.assinatura) {
@@ -703,7 +734,9 @@ export function Configuracoes({
         setPixAtivo({
           code: res.pixCode,
           qr: res.pixQr || "",
-          valor: cicloSelecionado === "anual" ? info.anualTotal : info.mensal,
+          valor:
+            res.valorCobrado ??
+            (cicloSelecionado === "anual" ? info.anualTotal : info.mensal),
           planoNome: info.nome,
         });
         return;
@@ -2674,6 +2707,64 @@ export function Configuracoes({
                       className="h-9 w-full rounded-md border border-[var(--border-soft)] bg-[var(--paper)] px-3 text-sm text-[var(--ink)] tabular-nums focus:border-[var(--accent)] focus:outline-none"
                     />
                   </label>
+                </div>
+
+                <div className="space-y-1.5 rounded-lg border border-[var(--border-soft)] bg-[var(--sidebar-bg)] p-3">
+                  <span className="font-medium text-[var(--ink-dim)]">
+                    Cupom de desconto (opcional)
+                  </span>
+                  {cupomAplicado ? (
+                    <div className="flex items-center justify-between gap-2 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700">
+                      <div>
+                        <span className="font-mono font-bold">{cupomAplicado.codigo}</span>{" "}
+                        aplicado (-{cupomAplicado.percentualDesconto}% OFF) · Total:{" "}
+                        <strong className="tabular-nums">
+                          {brl(
+                            Math.max(
+                              1,
+                              Number(
+                                (
+                                  (cicloSelecionado === "anual"
+                                    ? PRECOS_PLANOS[modalCheckoutPlano].anualTotal
+                                    : PRECOS_PLANOS[modalCheckoutPlano].mensal) *
+                                  (1 - cupomAplicado.percentualDesconto / 100)
+                                ).toFixed(2),
+                              ),
+                            ),
+                          )}
+                        </strong>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCupomAplicado(null);
+                          setCupomDigitado("");
+                        }}
+                        className="text-[11px] font-semibold underline"
+                      >
+                        Remover
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={cupomDigitado}
+                        onChange={(e) => setCupomDigitado(e.target.value.toUpperCase())}
+                        placeholder="Digite seu código promocional"
+                        className="h-8 flex-1 rounded-md border border-[var(--border-soft)] bg-[var(--paper)] px-2.5 font-mono text-xs uppercase text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={validandoCupom || !cupomDigitado.trim()}
+                        onClick={() => void aplicarCupomCheckout()}
+                        className="inline-flex h-8 items-center justify-center rounded-md border border-[var(--border-strong)] bg-[var(--paper)] px-3 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-2)] disabled:opacity-50"
+                      >
+                        {validandoCupom ? "..." : "Aplicar"}
+                      </button>
+                    </div>
+                  )}
+                  {erroCupom && <p className="text-[11px] font-medium text-rose-600">{erroCupom}</p>}
                 </div>
 
                 {erro && (

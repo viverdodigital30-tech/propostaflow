@@ -301,6 +301,24 @@ async function extrairErroInvoke(error: any, data: any): Promise<{ erro: string;
   return { erro: error?.message || "Não foi possível comunicar com o servidor da Sync Pay." };
 }
 
+export async function validarCupomPromocional(codigo: string): Promise<{
+  ok: boolean;
+  cupom?: { codigo: string; percentualDesconto: number; descricao: string };
+  erro?: string;
+}> {
+  if (!supabase) {
+    return { ok: false, erro: "Conexão indisponível." };
+  }
+  const { data, error } = await supabase.functions.invoke("syncpay-cobranca", {
+    body: { acao: "validar_cupom", codigo },
+  });
+  if (error || !data?.ok || !data?.cupom) {
+    const det = await extrairErroInvoke(error, data);
+    return { ok: false, erro: det.erro || "Cupom inválido ou expirado." };
+  }
+  return { ok: true, cupom: data.cupom };
+}
+
 export async function criarCobrancaSyncPay(params: {
   plano: PlanoPago;
   ciclo: CicloAssinatura;
@@ -308,6 +326,7 @@ export async function criarCobrancaSyncPay(params: {
   nome: string;
   telefone: string;
   formaPagamento: FormaPagamentoSyncPay;
+  codigoCupom?: string;
   contaCriadaEm?: string;
 }): Promise<{
   ok: boolean;
@@ -315,6 +334,7 @@ export async function criarCobrancaSyncPay(params: {
   pixCode?: string;
   pixQr?: string;
   faturaUrl?: string;
+  valorCobrado?: number;
   assinatura?: AssinaturaConta;
   erro?: string;
   codigoErro?: string;
@@ -331,6 +351,7 @@ export async function criarCobrancaSyncPay(params: {
       nome: params.nome,
       telefone: params.telefone,
       formaPagamento: params.formaPagamento,
+      codigoCupom: params.codigoCupom || undefined,
     },
   });
 
@@ -345,6 +366,7 @@ export async function criarCobrancaSyncPay(params: {
     pixCode: data.pixCode ? String(data.pixCode) : undefined,
     pixQr: data.pixQr ? String(data.pixQr) : undefined,
     faturaUrl: data.faturaUrl ? String(data.faturaUrl) : undefined,
+    valorCobrado: typeof data.valorCobrado === "number" ? data.valorCobrado : undefined,
     assinatura: mapearAssinaturaBanco(data.assinatura, params.contaCriadaEm),
   };
 }

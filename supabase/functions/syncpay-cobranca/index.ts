@@ -113,20 +113,75 @@ async function gerarQrSvgDataUrl(pixCode: string): Promise<string> {
   }
 }
 
+async function validarCupomNoBanco(
+  supabaseAdmin: any,
+  codigoBruto: string,
+): Promise<{
+  ok: boolean;
+  cupom?: { codigo: string; percentualDesconto: number; descricao: string; usosAtuais: number };
+  erro?: string;
+}> {
+  const codigo = String(codigoBruto || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]/g, "");
+  if (codigo.length < 3) {
+    return { ok: false, erro: "Informe um código de cupom válido." };
+  }
+
+  const { data: cupom, error } = await supabaseAdmin
+    .from("cupons_promocionais")
+    .select("*")
+    .eq("codigo", codigo)
+    .maybeSingle();
+
+  if (error || !cupom) {
+    return { ok: false, erro: "Cupom não encontrado ou inválido." };
+  }
+  if (!cupom.ativo) {
+    return { ok: false, erro: "Este cupom está pausado ou inativo." };
+  }
+  if (cupom.valido_ate && new Date(cupom.valido_ate).getTime() < Date.now()) {
+    return { ok: false, erro: "A validade deste cupom expirou." };
+  }
+  if (cupom.max_usos !== null && Number(cupom.usos_atuais || 0) >= Number(cupom.max_usos)) {
+    return { ok: false, erro: "Este cupom atingiu o limite máximo de utilizações." };
+  }
+
+  return {
+    ok: true,
+    cupom: {
+      codigo: String(cupom.codigo),
+      percentualDesconto: Number(cupom.percentual_desconto),
+      descricao: String(cupom.descricao || ""),
+      usosAtuais: Number(cupom.usos_atuais || 0),
+    },
+  };
+}
+
 async function obterOuCriarPlanoSyncPay(
   syncToken: string,
   supabaseAdmin: any,
   planoId: PlanoPagoId,
   ciclo: "mensal" | "anual",
+  valorOverride?: number,
+  sufixoCupom?: string,
 ): Promise<{ ok: boolean; planToken: string; checkoutUrl: string; erro?: string }> {
   const infoPlano = TABELA_PRECOS[planoId];
-  const valor = ciclo === "anual" ? infoPlano.anual : infoPlano.mensal;
+  const valor =
+    typeof valorOverride === "number" && valorOverride > 0
+      ? valorOverride
+      : ciclo === "anual"
+        ? infoPlano.anual
+        : infoPlano.mensal;
   const diasCiclo = ciclo === "anual" ? 365 : 30;
   const rotuloCiclo = ciclo === "anual" ? "Anual" : "Mensal";
-  const descricao = `PropostaFlow - Plano ${infoPlano.nome} (${rotuloCiclo})`;
+  const tagCupom = sufixoCupom ? ` · Cupom ${sufixoCupom}` : "";
+  const descricao = `PropostaFlow - Plano ${infoPlano.nome} (${rotuloCiclo}${tagCupom})`;
 
-  const chavePlanoFull = `${planoId}_${ciclo}`;
-  const chavePlanoFallback = `${planoId}_${ciclo}_pixrec`;
+  const sufixoChave = sufixoCupom ? `_cupom_${sufixoCupom.toLowerCase()}` : "";
+  const chavePlanoFull = `${planoId}_${ciclo}${sufixoChave}`;
+  const chavePlanoFallback = `${planoId}_${ciclo}${sufixoChave}_pixrec`;
 
   const { data: planosCache } = await supabaseAdmin
     .from("syncpay_planos_cache")
@@ -328,6 +383,14 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => ({}));
     const acao = String(body.acao || "assinar").trim();
 
+    if (acao === "validar_cupom") {
+      const resCupom = await validarCupomNoBanco(supabaseAdmin, String(body.codigo || ""));
+      return new Response(JSON.stringify(resCupom), {
+        status: resCupom.ok ? 200 : 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const syncToken = await obterTokenSyncPay(clientId, clientSecret);
 
     // AÇÃO 0: GARANTIR OS 4 PLANOS (STARTER/PRO x MENSAL/ANUAL) ATIVOS NA SYNC PAY
@@ -497,15 +560,45 @@ Deno.serve(async (req: Request) => {
     const forma = String(body.formaPagamento || "PIX").toUpperCase();
 
     const infoPlano = TABELA_PRECOS[planoId];
-    const valor = ciclo === "anual" ? infoPlano.anual : infoPlano.mensal;
-    const descricao = `PropostaFlow - Plano ${infoPlano.nome} (${ciclo === "anual" ? "Anual" : "Mensal"})`;
+    const valorBase = ciclo === "anual" ? infoPlano.anual : infoPlano.mensal;
+    const codigoCupomBruto = String(body.codigoCupom || "").trim();
+    let cupomAplicado: { codigo: string; percentualDesconto: number; usosAtuais: number } | null =
+      null;
+    let valor = valorBase;
+
+    if (codigoCupomBruto) {
+      const valid = await validarCupomNoBanco(supabaseAdmin, codigoCupomBruto);
+      if (!valid.ok || !valid.cupom) {
+        return new Response(
+          JSON.stringify({ ok: false, erro: valid.erro || "Cupom promocional inválido." }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      cupomAplicado = valid.cupom;
+      valor = Math.max(
+        1,
+        Number((valorBase * (1 - cupomAplicado.percentualDesconto / 100)).toFixed(2)),
+      );
+    }
+
+    const descricao = `PropostaFlow - Plano ${infoPlano.nome} (${ciclo === "anual" ? "Anual" : "Mensal"}${
+      cupomAplicado ? ` · Cupom ${cupomAplicado.codigo}` : ""
+    })`;
     const contaVipProprietario =
       atual?.status === "ativa" &&
       atual?.plano === "pro" &&
       Number(atual?.valor || 0) === 0;
 
-    // Garante em paralelo que os 4 planos (Mensal e Anual de Starter e Pro) estejam cadastrados na Sync Pay
+    // Garante em paralelo que os planos padrão estejam cadastrados na Sync Pay
     await garantirCatalogoCompletoSyncPay(syncToken, supabaseAdmin);
+
+    const registrarUsoCupom = async () => {
+      if (!cupomAplicado) return;
+      await supabaseAdmin
+        .from("cupons_promocionais")
+        .update({ usos_atuais: cupomAplicado.usosAtuais + 1 })
+        .eq("codigo", cupomAplicado.codigo);
+    };
 
     // MODO A: PIX DIRETO NA TELA (QR CODE + COPIA E COLA VIA /cash-in)
     if (forma === "PIX") {
@@ -583,6 +676,8 @@ Deno.serve(async (req: Request) => {
         );
       }
 
+      await registrarUsoCupom();
+
       return new Response(
         JSON.stringify({
           ok: true,
@@ -590,6 +685,8 @@ Deno.serve(async (req: Request) => {
           pixCode,
           pixQr,
           identifier,
+          valorCobrado: valor,
+          cupomAplicado: cupomAplicado?.codigo || null,
           assinatura: salva,
         }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
@@ -597,7 +694,14 @@ Deno.serve(async (req: Request) => {
     }
 
     // MODO B: ASSINATURA RECORRENTE NO CARTÃO / PIX AUTOMÁTICO (/subscription-plans)
-    const planoSync = await obterOuCriarPlanoSyncPay(syncToken, supabaseAdmin, planoId, ciclo);
+    const planoSync = await obterOuCriarPlanoSyncPay(
+      syncToken,
+      supabaseAdmin,
+      planoId,
+      ciclo,
+      valor,
+      cupomAplicado?.codigo,
+    );
     if (!planoSync.ok || !planoSync.checkoutUrl) {
       return new Response(
         JSON.stringify({
@@ -638,11 +742,15 @@ Deno.serve(async (req: Request) => {
       );
     }
 
+    await registrarUsoCupom();
+
     return new Response(
       JSON.stringify({
         ok: true,
         modo: "recorrente",
         faturaUrl: planoSync.checkoutUrl,
+        valorCobrado: valor,
+        cupomAplicado: cupomAplicado?.codigo || null,
         assinatura: salvaSub,
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },

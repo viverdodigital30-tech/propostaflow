@@ -200,6 +200,86 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    if (acao === "criar_cupom") {
+      const codigo = String(body.codigo || "")
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9_-]/g, "")
+        .slice(0, 32);
+      const percentual = Math.round(Number(body.percentualDesconto || 0));
+      const descricao = String(body.descricao || "").trim().slice(0, 140);
+      const maxUsosRaw = body.maxUsos === "" || body.maxUsos === null || body.maxUsos === undefined
+        ? null
+        : Math.round(Number(body.maxUsos));
+      const validoAteRaw = String(body.validoAte || "").trim();
+      const validoAte = validoAteRaw ? new Date(`${validoAteRaw}T23:59:59-03:00`).toISOString() : null;
+
+      if (codigo.length < 3) {
+        return jsonResp(
+          { ok: false, erro: "O código do cupom deve ter pelo menos 3 letras ou números." },
+          400,
+        );
+      }
+      if (!Number.isFinite(percentual) || percentual < 1 || percentual > 90) {
+        return jsonResp(
+          { ok: false, erro: "O desconto deve ficar entre 1% e 90%." },
+          400,
+        );
+      }
+      if (maxUsosRaw !== null && (!Number.isFinite(maxUsosRaw) || maxUsosRaw < 1)) {
+        return jsonResp({ ok: false, erro: "Limite de usos inválido." }, 400);
+      }
+
+      const { data: cupomSalvo, error: erroCupom } = await supabaseAdmin
+        .from("cupons_promocionais")
+        .upsert(
+          {
+            codigo,
+            descricao,
+            percentual_desconto: percentual,
+            ativo: true,
+            max_usos: maxUsosRaw,
+            valido_ate: validoAte,
+          },
+          { onConflict: "codigo" },
+        )
+        .select("*")
+        .single();
+
+      if (erroCupom) {
+        return jsonResp(
+          {
+            ok: false,
+            erro: "Tabela cupons_promocionais ainda não encontrada no banco. Rode o SQL da Parte 3 no Supabase.",
+          },
+          500,
+        );
+      }
+
+      return jsonResp({ ok: true, cupom: cupomSalvo });
+    }
+
+    if (acao === "alternar_cupom") {
+      const codigo = String(body.codigo || "").trim().toUpperCase();
+      const ativo = Boolean(body.ativo);
+      const { error: erroAlt } = await supabaseAdmin
+        .from("cupons_promocionais")
+        .update({ ativo })
+        .eq("codigo", codigo);
+      if (erroAlt) return jsonResp({ ok: false, erro: "Não foi possível atualizar o cupom." }, 500);
+      return jsonResp({ ok: true });
+    }
+
+    if (acao === "excluir_cupom") {
+      const codigo = String(body.codigo || "").trim().toUpperCase();
+      const { error: erroDel } = await supabaseAdmin
+        .from("cupons_promocionais")
+        .delete()
+        .eq("codigo", codigo);
+      if (erroDel) return jsonResp({ ok: false, erro: "Não foi possível excluir o cupom." }, 500);
+      return jsonResp({ ok: true });
+    }
+
     // AÇÃO PADRÃO: RESUMO COMPLETO DO PAINEL DO FUNDADOR
     let linhas: any[] = [];
     const { data: rpcRows, error: rpcErr } = await supabaseAdmin.rpc(
@@ -211,11 +291,13 @@ Deno.serve(async (req: Request) => {
       linhas = await montarResumoFallback(supabaseAdmin);
     }
 
-    const { data: cfgRast } = await supabaseAdmin
-      .from("config_rastreamento")
-      .select("*")
-      .eq("id", "principal")
-      .maybeSingle();
+    const [{ data: cfgRast }, { data: listaCupons }] = await Promise.all([
+      supabaseAdmin.from("config_rastreamento").select("*").eq("id", "principal").maybeSingle(),
+      supabaseAdmin
+        .from("cupons_promocionais")
+        .select("*")
+        .order("criado_em", { ascending: false }),
+    ]);
 
     const contas = linhas.map((row: any) => {
       const ehContaFundador = String(row.email || "").toLowerCase() === FUNDADOR_EMAIL;
@@ -298,6 +380,7 @@ Deno.serve(async (req: Request) => {
       ok: true,
       kpis,
       contas,
+      cupons: Array.isArray(listaCupons) ? listaCupons : [],
       rastreamento: {
         metaPixelId: cfgRast?.meta_pixel_id || "",
         ga4MeasurementId: cfgRast?.ga4_measurement_id || "",

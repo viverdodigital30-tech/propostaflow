@@ -17,7 +17,8 @@ type TipoEmailCiclo =
   | "trial_0d"
   | "cancelamento_imediato"
   | "reativacao_3d"
-  | "reativacao_10d";
+  | "reativacao_10d"
+  | "pix_abandonado";
 
 type DestinatarioCiclo = {
   user_id: string;
@@ -128,7 +129,7 @@ function construirEmail(dest: DestinatarioCiclo): { assunto: string; html: strin
             "Em <strong>5 dias</strong> o seu período gratuito de avaliação de 14 dias será encerrado. Após o término, será necessário ativar um plano para continuar criando e enviando propostas.",
           ],
           destaqueCaixa:
-            "<strong>Planos disponíveis (Mensal ou Anual com até 20% OFF):</strong><br/>• Starter: R$ 97/mês ou R$ 77/mês no anual<br/>• Pro: R$ 249/mês ou R$ 199/mês no anual<br/>• Enterprise: R$ 649/mês ou R$ 549/mês no anual",
+            "<strong>Planos disponíveis (Mensal ou Anual com até 22% OFF):</strong><br/>• Starter: R$ 89,90/mês ou R$ 69,90/mês no anual<br/>• Pro: R$ 229,90/mês ou R$ 179,90/mês no anual<br/>• Enterprise: R$ 599,90/mês ou R$ 499,90/mês no anual",
           ctaTexto: "Escolher meu plano agora",
           ctaUrl: APP_URL,
           mostrarWhatsApp: true,
@@ -150,12 +151,12 @@ function construirEmail(dest: DestinatarioCiclo): { assunto: string; html: strin
             "Ao ativar sua assinatura agora via PIX ou assinatura recorrente, você mantém seu painel, pipeline Kanban, IA comercial e links ativos funcionando sem qualquer pausa.",
           ],
           destaqueCaixa:
-            "<strong>Dica:</strong> escolhendo o ciclo anual você economiza <strong>até 20%</strong> (Starter por R$ 77/mês ou Pro por R$ 199/mês), com liberação automática em segundos via PIX na tela.",
+            "<strong>Dica:</strong> escolhendo o ciclo anual você economiza <strong>até 22%</strong> (Starter por R$ 69,90/mês ou Pro por R$ 179,90/mês), com liberação automática em segundos via PIX na tela.",
           ctaTexto: "Ativar minha assinatura",
           ctaUrl: APP_URL,
           mostrarWhatsApp: true,
         }),
-        texto: `Olá, ${dest.nome}. Restam apenas 3 dias para o fim do seu teste grátis no PropostaFlow. Ative seu plano agora em ${APP_URL} com até 20% de desconto no anual.`,
+        texto: `Olá, ${dest.nome}. Restam apenas 3 dias para o fim do seu teste grátis no PropostaFlow. Ative seu plano agora em ${APP_URL} com até 22% de desconto no anual.`,
       };
 
     case "trial_0d":
@@ -194,7 +195,7 @@ function construirEmail(dest: DestinatarioCiclo): { assunto: string; html: strin
             "Queremos que saiba que <strong>todos os seus dados, modelos, clientes e histórico de propostas continuam guardados</strong> com segurança caso decida voltar a usar a plataforma.",
           ],
           destaqueCaixa:
-            "<strong>Volte quando quiser em 1 clique:</strong> basta acessar sua conta e escolher qualquer plano (Mensal sem fidelidade ou Anual com até 20% de desconto) para reativar toda a sua operação na hora.",
+            "<strong>Volte quando quiser em 1 clique:</strong> basta acessar sua conta e escolher qualquer plano (Mensal sem fidelidade ou Anual com até 22% de desconto) para reativar toda a sua operação na hora.",
           ctaTexto: "Reativar minha assinatura",
           ctaUrl: APP_URL,
           mostrarWhatsApp: true,
@@ -213,15 +214,15 @@ function construirEmail(dest: DestinatarioCiclo): { assunto: string; html: strin
           saudacao: nome,
           paragrafos: [
             "Faz alguns dias que sua assinatura foi cancelada, e passamos para lembrar que sua identidade visual, modelos próprios, catálogo e clientes continuam intactos na sua conta.",
-            "Se o motivo foi volume de uso ou orçamento, você pode reativar no plano <strong>Starter (a partir de R$ 77/mês no anual ou R$ 97/mês no mensal)</strong> sem perder nada do que já configurou.",
+            "Se o motivo foi volume de uso ou orçamento, você pode reativar no plano <strong>Starter (a partir de R$ 69,90/mês no anual ou R$ 89,90/mês no mensal)</strong> sem perder nada do que já configurou.",
           ],
           destaqueCaixa:
-            "<strong>Por que voltar para o PropostaFlow?</strong><br/>• Telemetria de leitura por seção em tempo real<br/>• Aceite digital com hash SHA-256 e comprovante automático<br/>• Redação comercial e diagnóstico de funil com IA Gemini",
+            "<strong>Por que voltar para o PropostaFlow?</strong><br/>• Telemetria de leitura por seção em tempo real<br/>• Aceite digital com hash SHA-256 e rubrica desenhada<br/>• Redação comercial e diagnóstico de funil com IA Gemini",
           ctaTexto: "Fazer nova assinatura",
           ctaUrl: APP_URL,
           mostrarWhatsApp: true,
         }),
-        texto: `Olá, ${dest.nome}. Sua conta, modelos e clientes continuam prontos no PropostaFlow. Reative sua assinatura a partir de R$ 77/mês no anual em ${APP_URL}.`,
+        texto: `Olá, ${dest.nome}. Sua conta, modelos e clientes continuam prontos no PropostaFlow. Reative sua assinatura a partir de R$ 69,90/mês no anual em ${APP_URL}.`,
       };
 
     case "reativacao_10d":
@@ -238,12 +239,34 @@ function construirEmail(dest: DestinatarioCiclo): { assunto: string; html: strin
             "Com uma nova assinatura no PropostaFlow, você volta imediatamente a acompanhar cada leitura, receber alertas por e-mail em tempo real e colher aceites digitais com validade jurídica.",
           ],
           destaqueCaixa:
-            "<strong>Ativação instantânea:</strong> escolha entre ciclo Mensal (sem fidelidade) ou Anual com <strong>até 20% de economia</strong> e desbloqueie seu painel em segundos via PIX.",
+            "<strong>Ativação instantânea:</strong> escolha entre ciclo Mensal (sem fidelidade) ou Anual com <strong>até 22% de economia</strong> e desbloqueie seu painel em segundos via PIX.",
           ctaTexto: "Escolher plano e reativar",
           ctaUrl: APP_URL,
           mostrarWhatsApp: true,
         }),
         texto: `Olá, ${dest.nome}. Volte para o PropostaFlow e retome sua operação comercial com rastreamento ao vivo e aceite digital SHA-256 em ${APP_URL}.`,
+      };
+
+    case "pix_abandonado":
+      return {
+        assunto: `Seu PIX do Plano ${planoAnt} ainda está aguardando no PropostaFlow`,
+        html: montarLayoutHtml({
+          badge: "Ativação pendente",
+          corBadgeBg: "#fef3c7",
+          corBadgeTexto: "#b45309",
+          titulo: `Falta só concluir o pagamento do seu Plano ${planoAnt}`,
+          saudacao: nome,
+          paragrafos: [
+            `Notamos que você iniciou a contratação do <strong>Plano ${planoAnt}</strong> no PropostaFlow, mas o pagamento ainda não foi confirmado pela Sync Pay.`,
+            "Se o QR Code expirou ou você fechou a janela antes de finalizar, basta acessar sua conta e gerar o código novamente em 1 clique — a liberação acontece automaticamente em segundos.",
+          ],
+          destaqueCaixa:
+            "<strong>Precisa de ajuda com o pagamento ou nota fiscal?</strong> Nossa equipe responde na hora pelo WhatsApp (11) 91496-2070 para agilizar sua ativação.",
+          ctaTexto: "Concluir minha assinatura",
+          ctaUrl: APP_URL,
+          mostrarWhatsApp: true,
+        }),
+        texto: `Olá, ${dest.nome}. Notamos que sua contratação do Plano ${planoAnt} no PropostaFlow ainda está aguardando pagamento. Acesse ${APP_URL} para concluir em segundos ou fale conosco no WhatsApp (11) 91496-2070.`,
       };
   }
 }
